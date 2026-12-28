@@ -27,3 +27,6 @@ skills-lock.json
 .pytest_cache/
 results_before.json
 bench_results*.json
+DESIGN.md
+scratch_results_marks_only.json
+scratch_results_oss_run1.json
