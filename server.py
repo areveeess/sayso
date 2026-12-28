@@ -67,9 +67,7 @@ def expire_idle_sessions():
         if now-session["last_used"]> SESSION_IDLE_TIMEOUT:
             expired.append(session_id)
 
-    for session_id in expired:                         
-        SESSIONS[session_id]["sandbox"].discard()
-        del SESSIONS[session_id]                         
+    return [SESSIONS.pop(session_id)["sandbox"] for session_id in expired]                      
 
 @asynccontextmanager
 async def lifespan(app):
@@ -112,26 +110,36 @@ def create_sessions(req: SessionRequest | None = None):
     model = (req.model if req else None) or MODELS[0]
     if model not in MODELS:
         raise HTTPException(status_code=400, detail="Unknown model. GET /models lists the ones this server allows.")
-    with SESSIONS_LOCK:
-        expire_idle_sessions()
-        if len(SESSIONS)>=MAX_SESSIONS:
-            raise HTTPException(status_code=429, detail= f"Too many requests. Session limit ({MAX_SESSIONS}) reached. Delete a session first, then retry.")
+    with SESSIONS_LOCK:                             # quick: only the dictionary changes here
+        expired = expire_idle_sessions()
+        if len(SESSIONS) >= MAX_SESSIONS:
+            raise HTTPException(status_code=429, detail=f"Too many requests. Session limit ({MAX_SESSIONS}) reached. Delete a session first, then retry.")
         session_id = uuid.uuid4().hex[:8]
-        sandbox = Sandbox(session_id = session_id, owner="server")
-        sandbox.start()
-        tools = make_tools(sandbox)
-
-        SESSIONS[session_id] = {
+        sandbox = Sandbox(session_id=session_id, owner="server")
+        session = {
             "message": [{"role": "system", "content": SYSTEM_PROMPT}],
             "sandbox": sandbox,
-            "tools": tools,
+            "tools": make_tools(sandbox),
             "model": model,
             "last_used": time.monotonic(),
             "lock": threading.Lock(),
             "pending": None,
         }
+        session["lock"].acquire()                   # busy until the container is ready
+        SESSIONS[session_id] = session              # takes its place, so the limit still counts it
 
-        return {"session_id": session_id, "model": model}
+    try:                                            # slow: nobody else waits for this
+        for old in expired:
+            old.discard()
+        sandbox.start()
+    except (OSError, subprocess.CalledProcessError):
+        with SESSIONS_LOCK:
+            del SESSIONS[session_id]
+        sandbox.discard()
+        raise HTTPException(status_code=503, detail="The sandbox couldn't start. Check that Docker is running on the server.")
+    finally:
+        session["lock"].release()
+    return {"session_id": session_id, "model": model}
 
 
 @router.delete("/sessions/{session_id}")
@@ -141,9 +149,10 @@ def delete_session(session_id: str):
             raise HTTPException(status_code=404, detail="Session Not Found")
 
         session = SESSIONS.pop(session_id)         # removes it and gives it to us
-        session["sandbox"].discard()
-        if session["pending"]:
-            session["pending"]["event"].set()      # stop waiting: nobody can answer any more
+    session["sandbox"].discard()
+    pending = session["pending"]
+    if pending:
+        pending["event"].set()                     # stop waiting: nobody can answer any more
     return {"deleted": session_id}
 
 @router.post("/sessions/{session_id}/files")

@@ -171,3 +171,33 @@ def test_a_late_yes_cannot_approve_the_next_request(client, monkeypatch, tmp_pat
     assert client.post(path + "/approve", json={"id": second["id"], "allow": False}).status_code == 200
     turn.join()
     assert answers == [False, False]
+
+
+def test_starting_a_session_does_not_block_others(client, monkeypatch, tmp_path):
+    session_id = start_session(client, tmp_path)
+    starting, carry_on = threading.Event(), threading.Event()
+
+    def slow_start(self):
+        starting.set()
+        carry_on.wait(5)
+
+    monkeypatch.setattr(FakeSandbox, "start", slow_start)
+    other = threading.Thread(target=client.post, args=("/sessions",))
+    other.start()
+    starting.wait(5)                                    # the other session is starting now
+    began = time.monotonic()
+    client.get(f"/sessions/{session_id}/pending")
+    waited = time.monotonic() - began
+    carry_on.set()
+    other.join()
+    assert waited < 1
+
+
+def test_a_failed_start_leaves_nothing_behind(client, monkeypatch):
+    def no_docker(self):
+        raise FileNotFoundError("docker")
+
+    monkeypatch.setattr(FakeSandbox, "start", no_docker)
+    before = len(server.SESSIONS)
+    assert client.post("/sessions").status_code == 503
+    assert len(server.SESSIONS) == before
