@@ -59,10 +59,10 @@ def find_function(workspace, name):
     for file in sorted(workspace.rglob("*.py")):
         if is_test_file(file.name):
             continue
-        text = file.read_text(encoding="utf-8")
         try:
+            text = file.read_text(encoding="utf-8")
             tree = ast.parse(text)
-        except SyntaxError:
+        except (SyntaxError, ValueError):          # not valid Python, or not plain text
             continue
         for part in tree.body:
             if isinstance(part, ast.FunctionDef) and part.name == name:

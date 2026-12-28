@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, Depends, APIRouter
 from fastapi.security import APIKeyHeader
 from tools import get_current_time, add_numbers, Sandbox, make_tools, safe_path, write_text, SandboxGone
-from config import API_KEY, SYSTEM_PROMPT, MAX_SESSIONS,SESSION_IDLE_TIMEOUT, HIDE_DOCS, APPROVAL_TIMEOUT, HERE, WORKSPACE, MODELS, MAX_FILE_SIZE, MAX_FILES
+from config import API_KEY, SYSTEM_PROMPT, MAX_SESSIONS,SESSION_IDLE_TIMEOUT, HIDE_DOCS, APPROVAL_TIMEOUT, HERE, WORKSPACE, MODELS, MAX_FILE_SIZE, MAX_FILES, MAX_BODY_SIZE
 from pydantic import BaseModel
 import uuid
 import subprocess
@@ -37,7 +37,7 @@ class FileRequest(BaseModel):
     content: str
 
 def require_api_key(key: str | None = Depends(api_key_header)):
-    if key is None or not secrets.compare_digest(key, API_KEY):
+    if key is None or not secrets.compare_digest(key.encode(), API_KEY.encode()):
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 router = APIRouter(dependencies=[Depends(require_api_key)])
@@ -79,7 +79,7 @@ async def lifespan(app):
     for session in SESSIONS.values():
         session["sandbox"].discard()
 
-app = FastAPI(lifespan=lifespan, docs_url=None if HIDE_DOCS else "/docs", redoc_url= None if HIDE_DOCS else "/redoc", openapi_url=None if HIDE_DOCS else "/openapi.json", )
+app = FastAPI(lifespan=lifespan, max_body_size=MAX_BODY_SIZE, docs_url=None if HIDE_DOCS else "/docs", redoc_url= None if HIDE_DOCS else "/redoc", openapi_url=None if HIDE_DOCS else "/openapi.json", )
 SESSIONS = {}
 DEFAULT_TASK = "The tests in this folder are failing. Find the bug and fix it."
 SESSIONS_LOCK = threading.Lock()

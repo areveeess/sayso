@@ -1,6 +1,6 @@
 import pytest
 import agent
-from coder import fix, is_test_file, protect_tests, functions_in
+from coder import fix, is_test_file, protect_tests, functions_in, find_function
 from test_agent import FakeClient, tool_call, answer
 from tools import write_text
 
@@ -143,3 +143,8 @@ def test_model_is_told_when_its_code_was_not_used(tmp_path, monkeypatch):
         lambda name, args, result: reminders.append(result) if name == "reminder" else None)
     assert "was not used" in reminders[0] and "return x + 2" in reminders[0]
     assert "was taken from your reply" in reminders[1]
+
+def test_find_function_skips_files_that_are_not_text(tmp_path):
+    (tmp_path / "a.py").write_bytes(b"\xff\xfe")
+    write_text(tmp_path, "b.py", "def hi():\n    return 1\n")
+    assert find_function(tmp_path, "hi")[0] == "b.py"

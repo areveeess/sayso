@@ -39,6 +39,11 @@ def run_tool(names: str, args: dict, tools: dict, approve) -> str:
     except Exception as e:
         return "something went wrong: " + str(e)
 
+def service_error(message, model, error) -> str:
+    """Report a model failure, and forget the unanswered message so sending it again doesn't repeat it."""
+    while message[-1]["role"] == "user":
+        message.pop()
+    return f"the model service ({model}) returned an error: {error}"
 
 def agent_turn(message: list, user_text: str, tools: dict, approve, on_tool, model: str | None = None,
                unfinished=None, max_rounds: int | None = None) -> str:
@@ -74,9 +79,9 @@ def agent_turn(message: list, user_text: str, tools: dict, approve, on_tool, mod
                     ),
                 })
                 continue
-            return f"the model service ({model}) returned an error: {e}"
+            return service_error(message, model, e)
         except APIError as e:
-            return f"the model service ({model}) returned an error: {e}"
+            return service_error(message, model, e)
         msg = response.choices[0].message
 
         if msg.tool_calls:

@@ -189,3 +189,10 @@ def test_call_can_repeat_only_after_a_change(monkeypatch):
                approve=lambda n, a: True, on_tool=lambda *x: None)
 
     assert ran == ["tests", "edit", "tests"]
+
+def test_a_failed_message_is_not_kept(monkeypatch):
+    monkeypatch.setattr(agent, "client", FakeClient([bad_request("model is offline")]))
+    messages = [{"role": "system", "content": "hi"}]
+    reply = agent_turn(messages, "hello", {}, lambda n, a: True, lambda n, a, r: None)
+    assert "returned an error" in reply
+    assert messages == [{"role": "system", "content": "hi"}]

@@ -201,3 +201,10 @@ def test_a_failed_start_leaves_nothing_behind(client, monkeypatch):
     before = len(server.SESSIONS)
     assert client.post("/sessions").status_code == 503
     assert len(server.SESSIONS) == before
+
+def test_a_key_with_an_accent_is_just_wrong(client):
+    assert client.get("/hello", headers={"X-API-Key": "é".encode()}).status_code == 401
+
+
+def test_huge_requests_are_refused(client):
+    assert client.post("/add", content=b"x" * 1_100_000).status_code == 413
