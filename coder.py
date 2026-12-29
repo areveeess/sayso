@@ -8,7 +8,7 @@ from tools import make_tools, is_test_file, read_text, safe_path, untrusted
 CODING_TOOLS = ("list_files", "read_file", "search_code", "edit_file", "write_file", "run_tests")
 
 CODER_PROMPT = (
-    "You fix bugs in a small Python project. Work in this order: run the tests, read the code they fail on, "
+    "You fix bugs in a small Python or JavaScript project. Work in this order: run the tests, read the code they fail on, "
     "edit the code, then run the tests again. Fix the code, never the tests. Make the smallest change that works. "
     "Don't describe what you are going to do next: call the tool. "
     "Only write a reply when the tests pass, and then say in one or two sentences what was wrong and what you changed. "

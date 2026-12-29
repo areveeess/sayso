@@ -409,6 +409,8 @@ class Sandbox:
                 self.tests_passed = False
                 output += "\nNo JavaScript test passed. Tests must use Node's built-in runner: require('node:test')."
             outputs.append(output[-4000:])
+        if len(outputs) > 1:                             # both languages: say first how it went overall
+            outputs.insert(0, "All the tests passed." if self.tests_passed else "Some tests are failing.")
         return "\n".join(outputs)
 
 

@@ -1,13 +1,13 @@
 from fastapi import FastAPI, HTTPException, Depends, APIRouter
 from fastapi.security import APIKeyHeader
-from tools import get_current_time, add_numbers, Sandbox, make_tools, safe_path, read_text, write_text, SandboxGone
+from tools import get_current_time, add_numbers, Sandbox, make_tools, commands_for_tests, safe_path, read_text, write_text, SandboxGone
 from config import API_KEY, SYSTEM_PROMPT, MAX_SESSIONS,SESSION_IDLE_TIMEOUT, HIDE_DOCS, APPROVAL_TIMEOUT, HERE, WORKSPACE, MODELS, MAX_FILE_SIZE, MAX_FILES, MAX_BODY_SIZE
 from pydantic import BaseModel
 import uuid
 import subprocess
 from contextlib import asynccontextmanager
 from agent import agent_turn, DENIED
-from coder import fix, is_test_file
+from coder import fix
 import secrets
 import time
 import threading
@@ -302,8 +302,8 @@ def close_stopped_turn(messages) -> str:
 def run_fix(session, task, approve, on_tool) -> str:
     """Handle a /fix message, and add it to the conversation so the agent can talk about it later."""
     workspace = session["sandbox"].workspace
-    if not any(is_test_file(file.name) for file in workspace.rglob("*.py")):      # is there a test file?
-        return "There are no tests in this workspace. /fix needs at least one test file, like test_cart.py, to know when the bug is fixed."
+    if not commands_for_tests(workspace):                         # is there a test file?
+        return "There are no tests in this workspace. /fix needs at least one test file, like test_cart.py or cart.test.js, to know when the bug is fixed."
     reply = fix(task, session["sandbox"], approve, on_tool, model=session["model"])
     session["message"].append({"role": "user", "content": f"/fix {task}"})
     session["message"].append({"role": "assistant", "content": reply})

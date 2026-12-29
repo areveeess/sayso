@@ -505,3 +505,13 @@ def test_new_routes_need_a_key_and_a_session(client, tmp_path):
     for method, path, body in routes:
         assert client.request(method, f"/sessions/{session_id}{path}", json=body, headers={"X-API-Key": "wrong"}).status_code == 401
         assert client.request(method, f"/sessions/unknown{path}", json=body).status_code == 404
+
+
+def test_fix_accepts_javascript_tests(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "fix", lambda *args, **more: "Fixed.")
+    session_id = start_session(client, tmp_path)
+    (tmp_path / "cart.js").write_text("")
+    message = {"text": "/fix"}
+    assert "no tests" in client.post(f"/sessions/{session_id}/messages", json=message).json()["reply"]
+    (tmp_path / "cart.test.js").write_text("")
+    assert client.post(f"/sessions/{session_id}/messages", json=message).json()["reply"] == "Fixed."

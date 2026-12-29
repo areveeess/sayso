@@ -691,7 +691,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
       <section class="files" id="files" aria-label="Files in this chat" hidden>
         <ul class="file-list" id="file-list" role="list" aria-label="Files in this chat"></ul>
         <button class="btn" id="fix" type="button" aria-describedby="fix-hint" hidden>Fix the failing tests</button>
-        <p class="fix-hint" id="fix-hint" hidden>To fix a bug, the agent needs a test that fails. Add a test file, like <code>test_cart.py</code>.</p>
+        <p class="fix-hint" id="fix-hint" hidden>To fix a bug, the agent needs a test that fails. Add a test file, like <code>test_cart.py</code> or <code>cart.test.js</code>.</p>
       </section>
       <form class="composer" id="composer" hidden>
         <input id="file-input" type="file" multiple hidden>
@@ -1327,7 +1327,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 
   // ---------- Files ----------
   // The same rule the server uses to decide whether /fix has something to run.
-  const isTestFile = (path) => /(^|\/)(test_[^/]*|[^/]*_test|conftest)\.py$/i.test(path);
+  const isTestFile = (path) => /(^|\/)(test_[^/]*|[^/]*_test|conftest)\.py$|\.test\.[cm]?js$/i.test(path);
   function setFiles(names, more = 0) {
     state.files = names;
     state.moreFiles = more;
@@ -1392,7 +1392,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
       if (again) again.lastElementChild.focus();
     }
     const tested = state.files.some(isTestFile);
-    el.fix.hidden = !state.files.some((name) => /\.py$/i.test(name));
+    el.fix.hidden = !state.files.some((name) => /\.(py|[cm]?js)$/i.test(name));
     el.fix.disabled = isBusy() || !tested;
     el.fixHint.hidden = el.fix.hidden || tested;
     syncFileScroll();
@@ -1872,13 +1872,13 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   const NOT_RUN = /^(something went wrong: |unknown tool$|You already called |Your arguments were not valid JSON|Not run: )/;
   const SENT_MAX = 500;                                                                       // the server cuts results here
 
-  // Reads the pytest output. The server sends only its start, so this may not be able to tell.
+  // Reads the output of pytest or of Node's test runner. The server sends only its start, so this may not be able to tell.
   function testOutcome(text) {
     if (/^Stopped: /.test(text)) return ['The tests were stopped', true];
-    if (/no tests ran/.test(text)) return ['Found no tests to run', true];
+    if (/no tests ran|^There are no test files|^No JavaScript test passed/m.test(text)) return ['Found no tests to run', true];
     const dots = text.match(/^[.FEsxX]+(?= +\[ *\d+%\]$)/gm) || [];
-    if (/^=+ (FAILURES|ERRORS) =+$|^(FAILED|ERROR) |\b\d+ (failed|errors?)\b/m.test(text) || dots.some((d) => /[FE]/.test(d))) return ['Tests failed', true];
-    return [/\b\d+ passed\b/.test(text) ? 'Tests passed' : 'Ran the tests', false];
+    if (/^Some tests are failing|^\s*✖ |^=+ (FAILURES|ERRORS) =+$|^(FAILED|ERROR) |\b\d+ (failed|errors?)\b/m.test(text) || dots.some((d) => /[FE]/.test(d))) return ['Tests failed', true];
+    return [/\b\d+ passed\b|^ℹ pass [1-9]|^All the tests passed/m.test(text) ? 'Tests passed' : 'Ran the tests', false];
   }
   // -> [what happened, whether it went wrong]
   function toolOutcome(name, result, decision) {
@@ -2202,6 +2202,12 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     return nodes;
   }
 
+  // What run_tests will start, going by the files in this chat
+  function testCommands() {
+    const js = state.files.some((name) => /\.test\.[cm]?js$/i.test(name));
+    const py = state.files.some((name) => /\.py$/i.test(name) && isTestFile(name));
+    return [...(py || !js ? ['pytest       # every Python test file in this chat'] : []), ...(js ? ['node --test  # every JavaScript test file in this chat'] : [])];
+  }
   const SEALED = " in this chat's sandbox: no internet, and no access to your computer. ";
   function describePending(p) {
     const args = p.args && typeof p.args === 'object' ? p.args : {};
@@ -2210,7 +2216,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
       return { word: 'Run', title: 'The agent wants to run Python', doing: 'running Python', note: 'It runs' + SEALED + "It can change or delete this chat's files.", code: asText(args.code != null ? args.code : args), allow: 'Run it', deny: "Don't run" };
     }
     if (p.name === 'run_tests') {
-      return { word: 'Test', title: 'The agent wants to run the tests', doing: 'running the tests', note: 'They run' + SEALED + "They can change this chat's files.", code: 'pytest  # runs every test file in this session\'s workspace', allow: 'Run tests', deny: "Don't run" };
+      return { word: 'Test', title: 'The agent wants to run the tests', doing: 'running the tests', note: 'They run' + SEALED + "They can change this chat's files.", code: testCommands().join('\n'), allow: 'Run tests', deny: "Don't run" };
     }
     if (p.name === 'write_file') {
       const path = args.path != null ? asText(args.path) : null;

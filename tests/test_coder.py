@@ -148,3 +148,12 @@ def test_find_function_skips_files_that_are_not_text(tmp_path):
     (tmp_path / "a.py").write_bytes(b"\xff\xfe")
     write_text(tmp_path, "b.py", "def hi():\n    return 1\n")
     assert find_function(tmp_path, "hi")[0] == "b.py"
+
+
+def test_javascript_tests_are_protected_too(tmp_path):
+    assert is_test_file("src/Cart.test.js") and is_test_file("cart.test.mjs")
+    assert not is_test_file("cart.js") and not is_test_file("latest.js")
+    write_text(tmp_path, "cart.test.js", "original")
+    with pytest.raises(ValueError):
+        protect_tests(lambda path, content: write_text(tmp_path, path, content))("cart.test.js", content="easier")
+    assert (tmp_path / "cart.test.js").read_text() == "original"

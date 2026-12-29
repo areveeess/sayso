@@ -90,6 +90,7 @@ def test_both_languages_must_pass(sandbox):
     write_text(sandbox.workspace, "cart.js", FIXED)
     write_text(sandbox.workspace, "test_math.py", "def test_bad():\n    assert 1 + 1 == 3\n")
     output = sandbox.run_tests()
+    assert output.startswith("Some tests are failing.")
     assert "1 failed" in output and "ten percent" in output
     assert sandbox.tests_passed is False
 
