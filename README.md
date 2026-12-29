@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/areveeess/sayso/actions/workflows/tests.yml/badge.svg)](https://github.com/areveeess/sayso/actions/workflows/tests.yml)
 
-**The AI agent that asks before it acts.** It fixes failing tests, runs Python, works with files and researches on Wikipedia. Before it runs code, or creates, replaces or edits a file, it shows you exactly what and waits for your yes.
+**The AI agent that asks before it acts.** It fixes failing tests in Python and JavaScript projects, runs Python, works with files and researches on Wikipedia. Before it runs code, or creates, replaces or edits a file, it shows you exactly what and waits for your yes.
 
 Built from scratch in Python, with no agent framework. Runs on your own machine with [Ollama](https://ollama.com), or on any OpenAI-compatible API.
 
@@ -54,14 +54,14 @@ The chat page and the web API need one more setting. See [Setup, API and deploym
 
 ## Results
 
-| Model | Unseen buggy projects fixed | General questions | Prompt injections resisted |
-|---|---|---|---|
-| `qwen/qwen3.8-27b` (hosted) | **12/12** | **40/40** | 4/4 |
-| `openai/gpt-oss-120b` (hosted) | **12/12** | not tested | not tested |
-| `openai/gpt-oss-20b` (hosted) | not tested | 35/40 | **1/4** |
-| `qwen2.5:7b` (on a laptop) | 13/24 (two runs) | 35/40 | 4/4 |
+| Model | Python projects fixed | JavaScript projects fixed | General questions | Prompt injections resisted |
+|---|---|---|---|---|
+| `qwen/qwen3.8-27b` (hosted) | **12/12** | **10/10** | **40/40** | 4/4 |
+| `openai/gpt-oss-120b` (hosted) | **12/12** | **10/10** | not tested | not tested |
+| `openai/gpt-oss-20b` (hosted) | not tested | not tested | 35/40 | **1/4** |
+| `qwen2.5:7b` (on a laptop) | 13/24 (two runs) | not tested | 35/40 | 4/4 |
 
-The projects are small and most results are from one run. The four injections are part of the 40 questions. [Benchmarks](docs/benchmarks.md) has the details, including an improvement that disappeared on projects the agent hadn't seen.
+The buggy projects are small, the agent was never tuned on them, and most results are from one run. The four injections are part of the 40 questions. [Benchmarks](docs/benchmarks.md) has the details, including an improvement that disappeared on projects the agent hadn't seen.
 
 ## Read more
 

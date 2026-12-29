@@ -97,13 +97,13 @@ The model sometimes double-escapes its code, sending the characters `\` and `n` 
 | got the text to replace slightly wrong | shows it the closest text that's really in the file |
 | "replaced" text with the same text and believed it had fixed something | refuses it |
 
-**"Done" is decided by the tests, not by the model.** Models often said "the tests now pass" without running them. The harness keeps its own record from pytest's exit code, and any edit clears it.
+**"Done" is decided by the tests, not by the model.** Models often said "the tests now pass" without running them. The harness keeps its own record from the test runner's result, and any edit clears it.
 
 **A wrapper adds a rule without touching the tool.** `protect_tests` and `must_read_first` each take a tool and return a new one with a check in front. `functools.wraps` keeps the name, docstring and arguments, because the model's description of the tool is built from them.
 
 **Uploaded tests are code too.** pytest runs whatever is in the test files, so it only ever runs inside the sandbox. While building this, I found that running pytest on my own machine also collected tests the agent had written in `workspace/`, outside the sandbox. That folder is now excluded.
 
-**Python only, for now.** The sandbox image, the test runner and the checks on edits are all built for Python.
+**JavaScript, and a runner that says "success" too easily.** The sandbox image also contains Node, copied as a single file, without npm. `commands_for_tests` picks pytest, Node or both from the file names, and every one of them has to pass. The server asks the same function whether `/fix` has anything to run, so there's only one rule for what counts as a test. Before trusting Node's test runner I tried to fool it: an empty test file, a file that quits early and a file where every test is skipped all ended with exit code 0. `/fix` would have reported each as a fix. The harness now also checks that Node reached the end and that at least one real test passed.
 
 ## Serving it over the web
 

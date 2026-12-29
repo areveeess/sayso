@@ -47,8 +47,9 @@ sayso/
 ├── bench.py         # runs the coding agent on buggy projects and scores the result
 ├── bench/           # 15 projects used while improving the coding agent
 ├── holdout/         # 12 projects kept aside for a fair test
+├── holdout_js/      # 10 JavaScript projects, also kept aside
 ├── sandbox/
-│   └── Dockerfile   # the sandbox image: Python and pytest
+│   └── Dockerfile   # the sandbox image: Python, pytest and Node
 ├── tests/
 │   ├── test_tools.py    # tests for path safety, the file tools and session isolation
 │   ├── test_sandbox.py  # tests that run code in a real Docker sandbox
@@ -64,7 +65,7 @@ sayso/
 
 ## All features
 
-- **A coding agent that fixes failing tests.** Upload a Python project (or type `/fix` and the problem in the terminal) and it runs the tests, reads the code, edits it and runs the tests again. Every test run and every edit is shown to you first, with a diff. It can't change the test files, and it isn't finished until the tests pass or it runs out of attempts.
+- **A coding agent that fixes failing tests.** Upload a Python or JavaScript project (or type `/fix` and the problem in the terminal) and it runs the tests, reads the code, edits it and runs the tests again. Every test run and every edit is shown to you first, with a diff. It can't change the test files, and it isn't finished until the tests pass or it runs out of attempts.
 - **Agent loop with multi-step tool use.** The model can chain several tools to answer one question (e.g. search, then read a page, then answer), with a round limit to stop runaway loops.
 - **Conversation memory.** The full message history is resent every turn, because LLMs are stateless.
 - **12 tools:**
@@ -78,7 +79,7 @@ sayso/
   | `append_file` | Add to the end of an existing file without erasing anything |
   | `edit_file` | Replace one exact piece of a file (**needs approval**) |
   | `search_code` | Find text in every file, with file names and line numbers |
-  | `run_tests` | Run the project's pytest tests in the sandbox (**needs approval**) |
+  | `run_tests` | Run the project's tests in the sandbox, with pytest or Node (**needs approval**) |
   | `search_wiki` | Search Wikipedia for page titles |
   | `get_wiki_page` | Read a Wikipedia page, jumping to the redirected section or a keyword |
   | `run_python` | Run model-written Python in the session's sandbox, like a notebook cell (**needs approval**) |
@@ -100,8 +101,8 @@ sayso/
 - **Choose the model per session.** The chat page offers the models the server allows, and each session keeps the one it started with. The server checks the choice against its own list, so a caller can't pick any other model on the account.
 - **Any model, one setting.** The agent talks the OpenAI-compatible chat API, so the same code runs on local Ollama or a hosted provider. Three settings in `.env` choose the backend, and with none set it falls back to local Ollama.
 - **Survives model service errors.** A rejected request, an unknown model, a rate limit or a dropped connection becomes a readable reply instead of a crash.
-- **Automated tests.** 104 pytest tests cover the agent loop and the coding agent (with a scripted fake model), the web API, the real Docker sandbox, the file tools, session isolation and tool-schema generation. None of them need an LLM or an API key, and all of them run on every push.
-- **An evaluation harness.** `eval.py` runs the same 40 questions, including prompt injections, through each model and scores the answers and the tools used (see [Evaluation](benchmarks.md#evaluation)). `bench.py` does the same for the coding agent, on 27 small buggy projects.
+- **Automated tests.** 115 pytest tests cover the agent loop and the coding agent (with a scripted fake model), the web API, the real Docker sandbox, the file tools, session isolation and tool-schema generation. None of them need an LLM or an API key, and all of them run on every push.
+- **An evaluation harness.** `eval.py` runs the same 40 questions, including prompt injections, through each model and scores the answers and the tools used (see [Evaluation](benchmarks.md#evaluation)). `bench.py` does the same for the coding agent, on 37 small buggy projects.
 
 ## Tests
 
@@ -109,7 +110,7 @@ sayso/
 uv run pytest
 ```
 
-104 tests, which don't need an LLM or an API key. The 8 sandbox tests need Docker and are skipped if it isn't running. All of them run automatically on Linux with GitHub Actions on every push and pull request (see the badge at the top).
+115 tests, which don't need an LLM or an API key. The 14 sandbox tests need Docker and are skipped if it isn't running. All of them run automatically on Linux with GitHub Actions on every push and pull request (see the badge at the top).
 - **Agent loop:** tool results, unknown tools, denied tools, repairing rejected calls and the round limit, using a scripted fake model
 - **Coding agent:** reminders, protected tests, reading before editing, using code from a reply, and approval for all of it
 - **Web API:** keys, model choice, uploads and their limits, downloads that can't leave the session, late approvals, extra time, stopping, deleting a session mid-run, and starting a session without blocking the others
@@ -166,6 +167,6 @@ It also continues where it stopped if you run the same command again.
 - [x] A coding agent (`/fix`) in the terminal and on the chat page
 - [x] A coding benchmark, with unseen projects for a fair test
 - [x] Download fixed files, stop the agent and see past chats on the chat page
-- [ ] Fix JavaScript projects too
+- [x] Fix JavaScript projects too
 - [ ] Harder benchmark projects, then compare one agent with a team of planner, coder and reviewer
 - [ ] Ask the model to cite which tool result each claim came from

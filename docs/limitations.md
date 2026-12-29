@@ -16,7 +16,7 @@ These are things I've observed and haven't solved yet:
 - **The model sometimes refuses test code.** It wouldn't run a deliberately huge allocation to test the memory limit, so harness failure paths are tested by calling the tools directly instead.
 - **Quotes in the question can break tool calls.** Asking to count the vowels in `"supercalifragilistic"` (with quotes) made the model produce a tool call that couldn't be read, so the reply was empty. The same question without quotes worked. The harness now shows a warning instead of printing nothing.
 - **Approval fatigue.** A permission prompt only helps if the user actually reads it. It's easy to press `y` on a bad write.
-- **The coding agent only fixes Python**, needs at least one pytest test, and has only been measured on small projects.
+- **The coding agent fixes Python and plain JavaScript**, and has only been measured on small projects. It needs at least one test: pytest for Python, or Node's built-in `node:test` for JavaScript. The sandbox has no internet, so projects that need npm packages (React, Jest, TypeScript) won't run. Edits that would break Python syntax are refused before saving, but a broken JavaScript edit only shows up when the tests run.
 - **Wrong tool choice.** The model sometimes uses `write_file` when `append_file` was the right tool.
 - **The live server is for one trusted person, not the public.**
   - there's one shared key, not per-user accounts
@@ -26,5 +26,5 @@ These are things I've observed and haven't solved yet:
 - **An approval exactly at the timeout can be misreported.** If a yes arrives in the same instant its request times out, the endpoint can still reply `{"approved": true}` although the tool didn't run. It can't approve anything else, and the message reply's `tool_calls` shows what really happened.
 - **Expiry is lazy.** An idle session is only removed when someone creates a new session. Until then, its container keeps using memory, and it still answers messages.
 - **Sessions live in memory.** Restarting the server forgets every conversation (the cleanup removes their containers and files).
-- **Each request waits for the whole answer.** A message can take 10 seconds or more, with no progress shown to the caller.
+- **The reply arrives in one piece.** A message can take 10 seconds or more. The steps can be followed through `/pending`, but the text of the answer isn't streamed.
 - **Session files are temporary.** Ending a web session, letting it expire or restarting the server deletes its workspace, so download anything you want to keep first.

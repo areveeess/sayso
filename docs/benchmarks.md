@@ -44,15 +44,24 @@ Checks now match whole numbers and words, allow several wordings, can require th
 
 ## Coding benchmark
 
-`bench.py` gives the coding agent small Python projects that each have a bug and failing tests, such as a shared default argument, a loop that skips items, or an off-by-one search. It approves everything automatically, puts the original tests back at the end, runs them, and counts a project as fixed only if they all pass. There are **15 projects for development** (`bench/`) and **12 kept aside** (`holdout/`), which were never used to improve the agent.
+`bench.py` gives the coding agent small projects that each have a bug and failing tests, such as a shared default argument, a loop that skips items, or an off-by-one search. It approves everything automatically, puts the original tests back at the end, runs them, and counts a project as fixed only if they all pass. There are **15 projects for development** (`bench/`) and **12 kept aside** (`holdout/`), which were never used to improve the agent. A third set, `holdout_js/`, has **10 JavaScript projects**, also never used to improve it.
 
-**The 12 unseen projects:**
+**The 12 unseen Python projects:**
 
 | Model | Fixed | Runs |
 |---|---|---|
 | `openai/gpt-oss-120b` (Groq) | **12/12** | 1 |
 | `qwen/qwen3.8-27b` (Groq) | **12/12** | 1 |
 | `qwen2.5:7b` (local) | 13/24 | 2 |
+
+**The 10 JavaScript projects** each have a mistake that's typical of the language, such as sorting numbers as text, `||` replacing a valid zero, `forEach` not waiting for async work, or a method losing its `this`:
+
+| Model | Fixed | Runs |
+|---|---|---|
+| `openai/gpt-oss-120b` (Groq) | **10/10** | 1 |
+| `qwen/qwen3.8-27b` (Groq) | **10/10** | 1 |
+
+Neither model needed a reminder.
 
 **An improvement that disappeared.** I read every failure of the 7B model on the development projects and turned the patterns into [rules in the harness](design-decisions.md#the-coding-agent). Its score rose from 40% to 57%. Then I ran the old and the new version on the projects neither had seen:
 
@@ -63,4 +72,4 @@ Checks now match whole numbers and words, allow several wordings, can require th
 
 The gain was specific to the projects I'd been studying, so I don't claim it. I kept the rules, because refusing to edit tests or save broken code is about safety, not score, and I stopped tuning for that model. The larger models then fixed everything with the same harness, without needing a single reminder.
 
-**What it doesn't show.** The projects are small, with one or two files and usually one bug. They're now too easy to separate the larger models, and the results are from one run each.
+**What it doesn't show.** The projects are small, with one or two files and usually one bug. They're too easy to separate the larger models, and the results are from one run each. The JavaScript ones are well-known mistakes that a strong model has probably seen many times, and they use no npm packages. Full marks here mean the benchmark needs to get harder, not that the agent can fix anything.
