@@ -48,7 +48,7 @@ input, textarea, button, select { font: inherit; color: inherit; border-radius: 
 button { cursor: pointer; }
 button:disabled, select:disabled { cursor: not-allowed; }
 svg { flex: none; }
-canvas { display: block; }
+canvas { display: block; image-rendering: pixelated; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
@@ -79,13 +79,18 @@ canvas { display: block; }
 /* Header */
 .bar { background: var(--paper); display: flex; align-items: center; gap: 12px 24px; padding: 16px 32px 14px; }
 .bar h1 { margin: 0; font: 400 var(--px2)/1 var(--pixel); white-space: nowrap; }
+/* The name opens the start screen */
+.go-home { position: relative; display: block; height: 46px; padding: 0; border: 0; background: none; transition: color .12s; }
+@media (hover: hover) { .go-home:hover { color: var(--pink); } }
+.go-home:active { transform: translateY(2px); }
 .status { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: .9375rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .status .dot { flex: none; width: 10px; height: 10px; border: 2px solid var(--ink-2); }
 .status[data-state="ready"] .dot { background: var(--ink); border-color: var(--ink); }
 .status[data-state="busy"] .dot, .status[data-state="approval"] .dot { background: var(--pink); border-color: var(--pink); }
 .status[data-state="approval"] { color: var(--ink); font-weight: 700; }
 .live { display: flex; align-items: center; gap: 10px; }
-.open-history { margin-right: auto; gap: 10px; }
+.live > .btn-quiet:last-child { margin-right: -14px; }      /* its words end where the page does */
+.open-history { margin-right: auto; margin-left: -8px; gap: 10px; }
 .open-history svg { width: 16px; height: 16px; }
 .open-history[aria-expanded="true"] { background: var(--ink); color: #fff; }
 #strip { width: 100%; height: 18px; }
@@ -100,6 +105,11 @@ canvas { display: block; }
 .btn:hover:not(:disabled) { background: var(--ink); color: #fff; }
 .btn:active:not(:disabled) { transform: translateY(2px); }
 .btn:disabled { background: var(--off); border-color: var(--off); color: var(--off-ink); }
+/* Words alone until you point at it, for what sits beside the one action that matters most */
+.btn-quiet { padding: 0 12px; border-color: transparent; background: none; }
+.btn-quiet:disabled { border-color: transparent; background: none; }
+.btn-quiet:focus-visible { outline-offset: -3px; }
+.btn-quiet:hover:focus-visible, .btn-quiet[aria-expanded="true"]:focus-visible { outline-color: #fff; }
 .btn-primary { background: var(--ink); color: #fff; }
 .btn-primary:hover:not(:disabled) { background: var(--pink); border-color: var(--pink); color: var(--ink); }
 .input {
@@ -113,7 +123,8 @@ select.input {
 }
 .input:hover:not(:disabled) { background-color: var(--tint); }
 select.input:disabled { background-color: var(--off); border-color: var(--off); color: var(--off-ink); }
-.live .input { width: auto; max-width: 230px; }
+.live .input { width: auto; max-width: 230px; padding-left: 12px; border-color: transparent; field-sizing: content; }
+.live .input:disabled { border-color: transparent; background-color: transparent; }
 #start-session { min-width: 148px; }
 .key-box { position: relative; }
 .key-box .input { padding-right: 78px; }
@@ -148,6 +159,12 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 .log-inner { display: flex; flex-direction: column; padding-bottom: 32px; }
 .log-inner > * { flex: none; width: min(var(--col), 100% - 2 * var(--gut)); margin-inline: auto; }
 .log-inner > .empty { width: 100%; }
+/* The start screen, opened over a chat: the chat waits behind it */
+.log.is-home .log-inner > :not(.empty) { display: none; }
+.history-bar.home-bar { position: static; padding-bottom: 0; }
+/* Before a session, the dock sits here with the key box */
+.empty .dock { padding: 4px 0 28px; }
+.empty .dock > .col { width: 100%; }
 #hero { width: 100%; height: 330px; touch-action: pan-y; }
 .intro { max-width: 60ch; margin: 22px 0 20px; font-size: 1.1875rem; line-height: 1.5; text-wrap: pretty; }
 .tries { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -177,6 +194,8 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 .reply > * { margin: 0 0 14px; }
 .reply > :last-child { margin-bottom: 0; }
 .reply p { white-space: pre-wrap; text-wrap: pretty; }
+/* The answer starts a step larger, so it holds its own under the question */
+.reply > p:first-child { font-size: 1.1875rem; line-height: 1.5; }
 .reply h3, .reply h4 { margin: 26px 0 8px; line-height: 1.25; text-wrap: balance; }
 .reply h3 { font-size: 1.375rem; font-weight: 750; letter-spacing: -.01em; }
 .reply h4 { font-size: 1.125rem; font-weight: 700; }
@@ -218,7 +237,8 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 /* Tool calls: smaller and dimmer than the talk around them */
 .tools { margin-top: 14px; }
 .tool { font-size: .9375rem; color: var(--ink-2); }
-.tool summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.tool summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 30px; cursor: pointer; }
+@media (pointer: coarse) { .tool summary { min-height: 44px; } }      /* room for a finger */
 .tool summary::-webkit-details-marker { display: none; }
 .tool summary:hover { color: var(--ink); }
 .tool summary svg { width: 12px; height: 12px; }
@@ -258,6 +278,8 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 
 /* History: takes the conversation's place, above the request band, so a waiting request is never covered */
 .history-bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 10px; padding: 14px 0; background: var(--paper); }
+.history-bar .btn-quiet:first-child { margin-left: -14px; }
+.history-bar .btn-quiet:last-child:not(:first-child) { margin-right: -14px; }
 .history-back { gap: 10px; }
 .history-back svg { width: 12px; height: 12px; transform: rotate(180deg); }
 .history-title { margin: 12px 0 0; font: 400 37.333px/1.05 var(--pixel); }
@@ -297,18 +319,29 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   width: min(1080px, 100% - var(--side) - var(--gut)); margin-inline: var(--side) 0;
 }
 #word { width: 100%; height: 232px; }
+.ask-what { padding-bottom: 12px; }      /* as far as the buttons stay from the bottom */
 .ask-what h2 { margin: 18px 0 0; font-size: 1.1875rem; line-height: 1.35; font-weight: 700; }
-.approval-hint { margin: 0; font-size: 1rem; line-height: 1.45; color: #d6d6d6; text-wrap: pretty; }
-/* As tall as the button from the start, so nothing moves when it appears */
-.time-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-.time-row .btn { height: 44px; padding: 0 14px; }
-#time-after { display: block; }
+.approval-hint {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px;
+  margin: 8px 0 0; font-size: 1rem; line-height: 1.45; color: #d6d6d6; text-wrap: pretty;
+}
+/* A quiet link, so it can't be mistaken for an answer to the request */
+.more-time {
+  order: 1; min-height: 44px; margin: -11px 0; padding: 0; border: 0; background: none; color: #fff; font: 600 1em/1.4 var(--sans); cursor: pointer;
+  text-decoration: underline 2px var(--pink); text-underline-offset: 5px;
+}
+/* On the countdown's line, and its place is kept from the start, so nothing moves when it appears */
+.more-time[hidden] { display: block !important; visibility: hidden; }
+.more-time:hover { color: var(--pink); }
+.more-time:disabled { opacity: .6; cursor: default; }
+#time-after { order: 2; flex: 1 0 100%; }
 .time-left { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ask-what h2, .ask-what p { background: var(--ink); }
 /* The code box takes what the screen has left; the buttons never give up theirs */
 .ask-do { display: flex; flex-direction: column; min-width: 0; max-height: max(340px, min(100dvh - 450px, 560px)); }
 .ask-do > * { flex: none; }
-.ask-do > .code-wrap { flex: 0 1 auto; min-height: 0; }
+/* Short code fills the room beside the question, so the buttons end level with the text on the left */
+.ask-do > .code-wrap { flex: 1 1 auto; min-height: 0; }
+.ask-do .code { flex: 1 1 auto; }
 .code-wrap { position: relative; display: flex; flex-direction: column; }
 /* What the code or change is about, on top of it: the file, or where the code runs */
 .code-about { flex: none; margin: 0; padding: 9px 16px; background: var(--tint); color: var(--ink); border-bottom: 2px solid var(--ink); font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
@@ -408,15 +441,16 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   #bg { display: none; }
   .bar { flex-wrap: wrap; padding: 14px var(--gut) 12px; }
   .live { flex: 1 1 100%; }
-  .live .field-model { flex: 1; }
-  .live .input { width: 100%; max-width: none; }
+  .live .field-model { margin: 0 auto 0 -14px; }
+  .live .input { max-width: 100%; }
   .ask { grid-template-columns: minmax(0, 1fr); padding-block: 24px 10px; }
+  .ask-what { padding-bottom: 0; }
   #word { height: 84px; }
   .ask-what h2 { margin-top: 12px; }
   .ask-do { margin-top: 14px; max-height: none; }
   /* fitCode() raises this to what the screen has left */
   .code { min-height: 0; max-height: 30vh; }
-  .time-row { justify-content: flex-start; min-height: 0; }
+  .approval-hint { margin-top: 2px; }
 }
 @media (max-width: 760px) {
   :root { --gut: 16px; --px2: 28px; }
@@ -426,10 +460,10 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   .status { font-size: .875rem; }
   #status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .live { gap: 8px; }
-  .open-history { padding: 0 12px; font-size: .9375rem; }
+  .open-history { margin-left: 0; padding: 0 12px; font-size: .9375rem; }
   .open-history svg { display: none; }
   .history-bar { padding: 10px 0; }
-  .history-bar .btn { padding: 0 14px; font-size: .9375rem; }
+  .history-bar .btn { font-size: .9375rem; }
   .history-title { margin-top: 4px; }
   .history-about { margin-bottom: 16px; }
   .history-open { padding-inline: 14px 8px; }
@@ -437,17 +471,19 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   .history-list .icon-btn { width: 48px; }
   .history-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
   .live .btn { padding: 0 16px; font-size: .9375rem; }
+  .live .btn-quiet { padding: 0 12px; }
   .live .btn span { display: none; }
   #strip { height: 12px; }
   #hero { height: 316px; }
   .intro { margin: 18px 0 16px; font-size: 1.0625rem; }
   .try { width: 100%; }
+  .reply > p:first-child { font-size: 1.0625rem; }
   .msg-user { margin-top: 30px; }
   .msg-agent:has(.reply-actions) + .msg-user { margin-top: 14px; }
   .ask { padding-block: 18px 4px; }
   #word { height: 60px; }
   .ask-what h2 { margin-top: 8px; font-size: 1.0625rem; }
-  .approval-hint { font-size: .9375rem; margin-top: 2px; }
+  .approval-hint { font-size: .9375rem; }
   .ask-do { margin-top: 12px; }
   .code { padding: 10px 0; font-size: .875rem; }
   .code-about { padding: 7px 12px; }
@@ -527,7 +563,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 /* The narrowest phones: the name steps aside, so "Waiting for you" can be read in full */
 @media (max-width: 374px) {
   .approval-hint, .code-about { font-size: .875rem; }
-  .shell:has(.approval:not([hidden])) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .shell:has(.approval:not([hidden])) h1 { display: none; }
 }
 @media (max-height: 760px) and (max-width: 760px) { #hero { height: 240px; } }
 @media (prefers-reduced-motion: reduce) {
@@ -553,12 +589,12 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 <div class="shell">
   <header>
     <div class="bar">
-      <h1>Sayso</h1>
-      <button class="btn open-history" id="open-history" type="button" aria-label="History" aria-expanded="false" aria-controls="history"><svg viewBox="0 0 9 9" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h5v1h-5zM1 1h2v1h-2zM6 1h2v1h-2zM0 2h2v1h-2zM4 2h1v1h-1zM7 2h2v1h-2zM0 3h1v1h-1zM4 3h1v1h-1zM8 3h1v1h-1zM0 4h1v1h-1zM4 4h3v1h-3zM8 4h1v1h-1zM0 5h1v1h-1zM8 5h1v1h-1zM0 6h2v1h-2zM7 6h2v1h-2zM1 7h2v1h-2zM6 7h2v1h-2zM2 8h5v1h-5z"/></svg><span>History</span></button>
+      <h1><button class="go-home" id="go-home" type="button">Sayso<span class="sr-only">: start screen</span></button></h1>
+      <button class="btn btn-quiet open-history" id="open-history" type="button" aria-label="History" aria-expanded="false" aria-controls="history"><svg viewBox="0 0 9 9" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h5v1h-5zM1 1h2v1h-2zM6 1h2v1h-2zM0 2h2v1h-2zM4 2h1v1h-1zM7 2h2v1h-2zM0 3h1v1h-1zM4 3h1v1h-1zM8 3h1v1h-1zM0 4h1v1h-1zM4 4h3v1h-3zM8 4h1v1h-1zM0 5h1v1h-1zM8 5h1v1h-1zM0 6h2v1h-2zM7 6h2v1h-2zM1 7h2v1h-2zM6 7h2v1h-2zM2 8h5v1h-5z"/></svg><span>History</span></button>
       <div class="status" id="status" data-state="idle" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="status-text">No session</span></div>
       <div class="live" id="live" hidden>
         <button class="btn" id="new-session" type="button" aria-label="New session">New<span>&nbsp;session</span></button>
-        <button class="btn" id="end-session" type="button" aria-label="End session">End<span>&nbsp;session</span></button>
+        <button class="btn btn-quiet" id="end-session" type="button" aria-label="End session">End<span>&nbsp;session</span></button>
       </div>
     </div>
     <canvas id="strip" aria-hidden="true"></canvas>
@@ -567,11 +603,14 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   <main class="log" id="log" aria-label="Conversation">
     <h2 class="sr-only">Conversation</h2>
     <div class="log-inner" id="log-inner" role="log" aria-live="polite" aria-relevant="additions">
-      <section class="empty" id="empty" aria-labelledby="empty-title">
+      <section class="empty" id="empty" aria-labelledby="empty-title" aria-live="off">
         <h2 class="sr-only" id="empty-title">Ask it anything. It asks first.</h2>
+        <div class="col history-bar home-bar" id="home-bar" hidden>
+          <button class="btn btn-quiet history-back" id="home-back" type="button"><svg viewBox="0 0 9 9" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h2v1h-2zM2 1h3v1h-3zM3 2h3v1h-3zM4 3h3v1h-3zM5 4h3v1h-3zM4 5h3v1h-3zM3 6h3v1h-3zM2 7h3v1h-3zM2 8h2v1h-2z"/></svg>Back to chat</button>
+        </div>
         <canvas id="hero" aria-hidden="true"></canvas>
         <div class="col">
-          <p class="intro">This agent looks things up on Wikipedia, works with files and runs Python in a sealed sandbox. Before it runs code, or creates or replaces a file, it shows you exactly what and waits for your yes. Adding lines to an existing file doesn't ask.</p>
+          <p class="intro" id="intro">This agent looks things up on Wikipedia, works with files and runs Python in a sealed sandbox. Before it runs code, or creates or replaces a file, it shows you exactly what and waits for your yes. Adding lines to an existing file doesn't ask.</p>
           <div class="tries" role="group" aria-label="Examples">
             <button class="try" type="button">Use Python to find the 30th Fibonacci number</button>
             <button class="try" type="button">How tall is the Eiffel Tower? Check Wikipedia.</button>
@@ -586,8 +625,8 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   <main class="log" id="history" aria-labelledby="history-title" hidden>
     <div class="log-inner" id="history-inner">
       <div class="history-bar">
-        <button class="btn history-back" id="history-back" type="button"><svg viewBox="0 0 9 9" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h2v1h-2zM2 1h3v1h-3zM3 2h3v1h-3zM4 3h3v1h-3zM5 4h3v1h-3zM4 5h3v1h-3zM3 6h3v1h-3zM2 7h3v1h-3zM2 8h2v1h-2z"/></svg><span id="history-back-text">Back to chat</span></button>
-        <button class="btn" id="history-delete" type="button">Clear all</button>
+        <button class="btn btn-quiet history-back" id="history-back" type="button"><svg viewBox="0 0 9 9" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h2v1h-2zM2 1h3v1h-3zM3 2h3v1h-3zM4 3h3v1h-3zM5 4h3v1h-3zM4 5h3v1h-3zM3 6h3v1h-3zM2 7h3v1h-3zM2 8h2v1h-2z"/></svg><span id="history-back-text">Back to chat</span></button>
+        <button class="btn btn-quiet" id="history-delete" type="button">Clear all</button>
       </div>
       <div>
         <h2 class="history-title" id="history-title" tabindex="-1">History</h2>
@@ -607,8 +646,9 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
         <canvas id="word" aria-hidden="true"></canvas>
         <h2 id="approval-title">The agent wants to run Python</h2>
         <p class="approval-hint" id="approval-hint">
-          <span class="time-row"><span><span class="time-left" id="time-left">2:00 left</span> to answer.</span> <button class="btn btn-deny" id="more-time" type="button" hidden>Need more time</button></span>
+          <span class="time-row"><span><span class="time-left" id="time-left">2:00 left</span> to answer.</span></span>
           <span id="time-after">After that, it counts as Don't run.</span>
+          <button class="more-time" id="more-time" type="button" hidden>Need more time</button>
         </p>
       </div>
       <div class="ask-do">
@@ -695,7 +735,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     keyform: $('keyform'), key: $('key'), modelField: $('model-field'), model: $('model'), live: $('live'), startSession: $('start-session'), newSession: $('new-session'), endSession: $('end-session'),
     status: $('status'), statusText: $('status-text'),
     notice: $('notice'), noticeIcon: $('notice-icon'), noticeText: $('notice-text'), noticeActions: $('notice-actions'), noticeClose: $('notice-close'),
-    log: $('log'), logInner: $('log-inner'), empty: $('empty'),
+    log: $('log'), logInner: $('log-inner'), empty: $('empty'), intro: $('intro'), goHome: $('go-home'), homeBar: $('home-bar'), homeBack: $('home-back'),
     approval: $('approval'), ask: $('ask'), dock: $('dock'), approvalTitle: $('approval-title'), 
     approvalCode: $('approval-code'), codeWrap: $('code-wrap'), codeAbout: $('code-about'), codeMore: $('code-more'), moreTime: $('more-time'), approvalHint: $('approval-hint'), allow: $('allow'), deny: $('deny'),
     composer: $('composer'), message: $('message'), send: $('send'), stop: $('stop'),
@@ -777,18 +817,26 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     return out;
   }
 
+  // Every cell starts and ends on a screen pixel, at any zoom, so none gets a grey edge.
+  let scale = 1;                        // screen pixels for each page pixel, set by surface()
+  const whole = (v) => Math.floor(v * scale + .01) / scale;
+
   // Sizes a canvas to its box at screen resolution and clears it.
   function surface(canvas) {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    const r = Math.min(window.devicePixelRatio || 1, 2);
+    const r = scale = Math.min(window.devicePixelRatio || 1, 2);
     if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); }
     const g = canvas.getContext('2d');
     g.setTransform(r, 0, 0, r, 0, 0);
     g.clearRect(0, 0, w, h);
     return { g, w, h };
   }
-  const square = (g, x, y, size, full) => { const o = (full - size) / 2; g.fillRect(x + o, y + o, size, size); };
+  const square = (g, x, y, size, full) => {
+    const s = Math.max(1, Math.round(size * scale)) / scale;
+    const o = whole((full - s) / 2);
+    g.fillRect(x + o, y + o, s, s);
+  };
 
   // Headline: letters build cell by cell; a halftone drifts behind and swells near the pointer.
   const hero = {
@@ -800,16 +848,16 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
       const map = bitmap(wide ? ['Ask it anything.', 'It asks first.'] : ['Ask it', 'anything.', 'It asks', 'first.']);
       const pinkFrom = wide ? 1 : 2;
       const col = Math.min(880, w - (wide ? 48 : 32));
-      const s = Math.max(2, Math.min(Math.floor(col / map.w), Math.floor((h - 20) / map.h)));
-      const left = Math.round((w - col) / 2);
-      const top = Math.round((h - map.h * s) / 2 + s);
+      const s = whole(Math.max(2, Math.min(Math.floor(col / map.w), Math.floor((h - 20) / map.h))));
+      const left = whole((w - col) / 2);
+      const top = whole((h - map.h * s) / 2 + s);
       const t = this.start ? (now - this.start) / 1000 : 99;
       const drift = Math.min(t, 6);
       const near = (x, y, reach) => (this.mouse ? clamp01(1 - Math.hypot(x - this.mouse.x, y - this.mouse.y) / reach) * this.heat : 0);
       const textRight = left + map.w * s + s;
 
       g.fillStyle = INK;
-      const d = wide ? 10 : 8;
+      const d = whole(wide ? 10 : 8);
       for (let y = 0; y < h; y += d) {
         for (let x = 0; x < w; x += d) {
           // The halftone thins out toward the lettering and never touches it
@@ -854,7 +902,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     canvas: $('strip'), mode: 'idle', raf: 0, left: 1,
     draw(now) {
       const { g, w, h } = surface(this.canvas);
-      const s = 6;
+      const s = whole(6);
       const rows = Math.round(h / s);
       const t = now / 1000;
       for (let y = 0; y < rows; y += 1) {
@@ -894,7 +942,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     canvas: $('band'), word: $('word'), text: 'Run', fill: { p: 1, q: 1 },
     lines(h) { return bitmap(h > 100 ? [this.text, 'this?'] : [this.text + ' this?']); },
     rows(map) { return Math.max(map.h - 2, ...map.cells.map((c) => c.y + 1)); },       // room for letters that hang low, like p
-    cell(map, w, h) { return Math.max(2, Math.min(Math.floor(w / map.w), Math.floor(h / this.rows(map)))); },
+    cell(map, w, h) { return whole(Math.max(2, Math.min(Math.floor(w / map.w), Math.floor(h / this.rows(map))))); },
     // A longer word is drawn smaller: its box shrinks with it, so no gap opens above the title
     fit() {
       this.word.style.height = '';
@@ -906,8 +954,11 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     },
     draw() {
       const { g, w, h } = surface(this.canvas);
-      const s = 12;
+      const s = whole(12);
       const { p, q } = this.fill;
+      // The dots shrink down the band and end above the title, so none sits behind the text
+      const room = el.approvalTitle.getBoundingClientRect().top - this.canvas.getBoundingClientRect().top - s;
+      const end = room > 3 * s ? room : 0;     // a row or two alone would look like a mistake
       g.fillStyle = INK;
       if (p >= 1) g.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += s) {
@@ -915,9 +966,9 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
           if (p < 1) {
             const v = clamp01((p * 1.5 - noise(x, y) * 0.5 - (y / h) * 0.5) * 3);
             if (v > 0) square(g, x, y, Math.ceil(s * v), s);
-          } else {
+          } else if (y < end) {
             g.fillStyle = '#3d3d3d';
-            g.fillRect(x + 5, y + 5, 2, 2);
+            square(g, x, y, Math.ceil(3 * (1 - y / end)), s);
           }
         }
       }
@@ -1024,6 +1075,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     else if (focus) focus.focus();
     // A refused key is selected, so pasting replaces it instead of adding to it
     if (invalid) el.key.select();
+    if (el.empty.contains(el.dock)) el.dock.scrollIntoView({ block: 'nearest' });
   }
   function hideNotice() {
     el.notice.hidden = true;
@@ -1115,6 +1167,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     // One model menu: beside the key before a session, in the header during one
     if (live && el.modelField.parentElement !== el.live) el.live.prepend(el.modelField);
     if (!live && el.modelField.parentElement !== el.keyform) el.keyform.insertBefore(el.modelField, el.startSession);
+    seatDock();
     if (keyHadFocus && el.keyform.hidden) focusHome();
     const busy = isBusy();
     el.send.disabled = !live || busy;
@@ -1136,6 +1189,17 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     refreshFiles();
     autosize();
     refreshStatus();
+  }
+
+  // Before a session, the dock with the key box sits under the introduction. A small screen has no room for all
+  // of it there, so it stays at the bottom, where Start session is always in view.
+  const roomForKey = window.matchMedia('(min-width: 761px) and (min-height: 600px)');
+  function seatDock() {
+    const inPage = !state.session && !el.empty.hidden && !inHistory() && roomForKey.matches;
+    if (el.empty.contains(el.dock) === inPage) return;
+    const held = el.dock.contains(document.activeElement) && document.activeElement;
+    (inPage ? el.intro : el.approval).after(el.dock);
+    if (held) held.focus({ preventScroll: true });             // moving it dropped the keyboard's place
   }
 
   // Where the keyboard goes when what it was on has gone
@@ -1360,6 +1424,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   // files: [{ path, read }]. One at a time, because the server takes one upload per session at once.
   async function upload(files) {
     if (!files.length || !state.session || isBusy()) return false;
+    closeHistory(false);                       // what was added is said in the chat
     hideNotice();
     state.uploading = true;
     refreshControls();
@@ -1445,14 +1510,23 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   }
 
   // ---------- Chat rendering (all dynamic text goes through textContent) ----------
+  // The start screen shows until a chat has something in it, and again over that chat when the name is pressed
+  let blank = true;
+  function setBlank(on) {
+    blank = on;
+    el.empty.hidden = !blank && !atHome();
+    el.homeBar.hidden = blank;
+    el.log.classList.toggle('is-home', !blank && atHome());
+    seatDock();
+  }
   function clearLog() {
     [...el.logInner.children].forEach((c) => { if (c !== el.empty) c.remove(); });
     const wasHidden = el.empty.hidden;
-    el.empty.hidden = false;
+    setBlank(true);
     if (wasHidden) hero.play(true);
   }
   function add(node, anim = 'up', keepEmpty = false) {
-    if (!keepEmpty) el.empty.hidden = true;
+    if (!keepEmpty) setBlank(false);
     // The "working" line stays last, under everything that has happened so far
     el.logInner.insertBefore(node, state.turn && state.turn.working !== node ? state.turn.working : null);
     if (hasGsap()) {
@@ -1461,7 +1535,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
       else if (anim === 'type') gsap.fromTo(node, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: .32, ease: 'steps(9)', clearProps: 'clipPath' });
       else gsap.fromTo(node, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: .24, ease: 'steps(4)', clearProps: 'transform' });
     }
-    if (!keepEmpty || el.empty.hidden) scrollToEnd();
+    if (!blank) scrollToEnd();
     return node;
   }
 
@@ -1985,9 +2059,9 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   }
 
   // where: works out the scroll position once the page has laid out
-  let landing = null;                  // where the chat should open once History closes
+  let landing = null;                  // where the chat should open once History or the start screen closes
   function glide(where) {
-    if (el.log.hidden) { landing = where; return; }
+    if (el.log.hidden || el.log.classList.contains('is-home')) { landing = where; return; }
     requestAnimationFrame(() => {
       if (lenis) lenis.resize();
       const top = Math.max(0, Math.min(where(), el.log.scrollHeight - el.log.clientHeight));
@@ -2198,6 +2272,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   async function askMoreTime() {
     const id = state.pendingId;
     if (!id || state.answered || el.moreTime.disabled) return;
+    const hadFocus = document.activeElement === el.moreTime;
     el.moreTime.disabled = true;
     try {
       const { left } = await api('POST', sessionPath('/extend'), { id });
@@ -2209,6 +2284,8 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
       if (err.status !== 409) fail(err, 'approve');                          // 409: it was just answered, or ran out
     }
     el.moreTime.disabled = false;
+    // Turning it off dropped the keyboard's place: back to the link, or to the request once the link has gone
+    if (hadFocus && document.activeElement === document.body && state.pendingId === id) (el.moreTime.hidden ? el.approval : el.moreTime).focus({ preventScroll: true });
   }
   function say(text) { el.say.textContent = ''; setTimeout(() => { el.say.textContent = text; }, 50); }
 
@@ -2625,6 +2702,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     if (!state.key) return showNotice(explain(new ApiError(0)));
     if (!state.session) return showNotice({ text: 'Start a session first, then send your message.', tone: 'info' });
 
+    closeHistory(false);                       // from the start screen, the message goes into the open chat
     hideNotice();
     dropAgain();
     const again = { text, shownAs: shownAs || text };
@@ -2663,11 +2741,13 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 
   // ---------- History view ----------
   // Its steps are browser history entries, so the Back gesture on a phone leaves History, not the page.
-  let view = { name: 'chat', depth: 0 };       // 'chat', 'list', or 'past' with the id of the chat being read
+  // The start screen is a view too once a chat is under way, so opening it never touches that chat.
+  let view = { name: 'chat', depth: 0 };       // 'chat', 'home', 'list', or 'past' with the id of the chat being read
   let logTop = 0;                              // where the conversation and the list were scrolled to
   let listTop = 0;
   let elsewhere = new Set();                   // the locks of chats open in any tab
-  const inHistory = () => view.name !== 'chat';
+  const atHome = () => view.name === 'home';
+  const inHistory = () => view.name === 'list' || view.name === 'past';
 
   const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
   const TIME = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
@@ -2705,17 +2785,28 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     window.history.pushState(next, '');
     showView(next);
   }
-  function closeHistory() {
-    if (!inHistory()) return;
+  function closeHistory(focus = true) {
+    if (view.name === 'chat') return;
     const { depth } = view;
-    showView(null);
+    showView(null, focus);
     window.history.go(-depth);
+  }
+  // The name in the header. It changes nothing in the chat, which is one step back.
+  function openHome() {
+    if (!blank && !atHome()) return goTo('home');
+    if (!atHome()) closeHistory(false);        // an empty chat is the start screen already
+    toStart();
+  }
+  function toStart() {
+    if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
+    el.log.scrollTop = 0;
+    hero.play(true);
   }
   const stepBack = () => (view.name === 'past' ? window.history.back() : closeHistory());
 
   function showView(next, focus = true) {
     const was = view;
-    view = next && ['list', 'past'].includes(next.name) ? next : { name: 'chat', depth: 0 };
+    view = next && ['home', 'list', 'past'].includes(next.name) ? next : { name: 'chat', depth: 0 };
     if (view.name === was.name && view.id === was.id) return;
     if (was.name === 'chat') logTop = el.log.scrollTop;
     if (was.name === 'list') listTop = el.history.scrollTop;
@@ -2724,15 +2815,21 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     el.history.hidden = !open;
     el.skip.hidden = open;
     el.openHistory.setAttribute('aria-expanded', String(open));
+    setBlank(blank);
     if (el.notice.dataset.about === 'history') hideNotice();      // a question or an Undo about the list just left
     refreshControls();
     fitCode();                                 // History keeps more room above a request than the chat does
     if (!open) {
       redraw();
       if (lenis) lenis.resize();
+      if (focus) (atHome() || was.name === 'home' ? el.goHome : el.openHistory).focus({ preventScroll: true });
+      if (atHome()) {
+        toStart();
+        if (focus && !blank) say('Start screen. Your chat is kept.');
+        return;
+      }
       if (landing) glide(landing); else el.log.scrollTop = logTop;
       landing = null;
-      if (focus) el.openHistory.focus({ preventScroll: true });
       return;
     }
     if (view.name === 'past') showPast(view.id); else showList();
@@ -2872,6 +2969,9 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 
   // ---------- Wiring ----------
   el.openHistory.addEventListener('click', () => (inHistory() ? closeHistory() : goTo('list')));
+  el.goHome.addEventListener('click', openHome);
+  el.homeBack.addEventListener('click', () => closeHistory());
+  roomForKey.addEventListener('change', seatDock);
   el.historyBack.addEventListener('click', stepBack);
   el.historyDelete.addEventListener('click', () => {
     if (view.name === 'list') return askClearAll();
@@ -3035,7 +3135,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
     openCopy(state.session);
     try { el.logInner.append(...chatNodes(chat.items, Boolean(store.get('agent.turn')))); } catch { return; }
     restored = chat.items.length > 0;
-    el.empty.hidden = restored;
+    setBlank(!restored);
   }
   async function resume() {
     // A session id from earlier in this tab: check it still exists.
@@ -3056,8 +3156,8 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
 
   restoreChat();
   refreshControls();
-  showView(window.history.state, false);       // a reload in History stays in History
-  if (restored) el.log.scrollTop = el.log.scrollHeight;     // home opens at its headline
+  if (restored) el.log.scrollTop = el.log.scrollHeight;     // first, so the chat is there when another view closes
+  showView(window.history.state, false);       // a reload in History, or on the start screen, stays there
   const boot = () => {
     // The lettering needs its font; without it the same text draws in the fallback face
     const ready = document.fonts.load('20px "Jersey 10"').catch(() => {});
