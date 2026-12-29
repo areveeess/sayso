@@ -61,3 +61,46 @@ def test_run_tests_stops_endless_tests(sandbox, monkeypatch):
     write_text(sandbox.workspace, "test_loop.py", "def test_loop():\n    while True:\n        pass\n")
     assert "Stopped" in sandbox.run_tests()
     assert sandbox.run("2 + 2").strip() == "4"      # the Python session survived
+
+
+CART_TEST = """const test = require("node:test");
+const assert = require("node:assert");
+const { total } = require("./cart.js");
+
+test("ten percent", () => {
+  assert.strictEqual(total([100, 100], 10), 180);
+});
+"""
+BUGGY = "exports.total = (prices, discount) => prices.reduce((a, b) => a + b, 0) - discount;\n"
+FIXED = "exports.total = (prices, discount) => prices.reduce((a, b) => a + b, 0) * (100 - discount) / 100;\n"
+
+
+def test_run_tests_runs_javascript(sandbox):
+    write_text(sandbox.workspace, "cart.test.js", CART_TEST)
+    write_text(sandbox.workspace, "cart.js", BUGGY)
+    assert "190 !== 180" in sandbox.run_tests()
+    assert sandbox.tests_passed is False
+    write_text(sandbox.workspace, "cart.js", FIXED)
+    sandbox.run_tests()
+    assert sandbox.tests_passed is True
+
+
+def test_both_languages_must_pass(sandbox):
+    write_text(sandbox.workspace, "cart.test.js", CART_TEST)
+    write_text(sandbox.workspace, "cart.js", FIXED)
+    write_text(sandbox.workspace, "test_math.py", "def test_bad():\n    assert 1 + 1 == 3\n")
+    output = sandbox.run_tests()
+    assert "1 failed" in output and "ten percent" in output
+    assert sandbox.tests_passed is False
+
+
+@pytest.mark.parametrize("content", ["", "process.exit(0);", "const t = require('node:test'); t.skip('later', () => {});"])
+def test_js_files_without_a_passing_test_are_not_a_pass(sandbox, content):
+    write_text(sandbox.workspace, "cart.test.js", content)
+    sandbox.run_tests()
+    assert sandbox.tests_passed is False
+
+
+def test_no_tests_is_not_a_pass(sandbox):
+    assert "no test files" in sandbox.run_tests()
+    assert sandbox.tests_passed is False

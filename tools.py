@@ -238,6 +238,34 @@ def append_text(workspace: Path, path: str, content: str) -> str:
         f.write(content)
     return f"appended {len(content)} characters to {path}"
 
+JS_TESTS = (".test.js", ".test.mjs", ".test.cjs")
+
+
+def is_test_file(path: str) -> bool:
+    """True for files that hold tests, like test_cart.py, conftest.py or cart.test.js."""
+    name = Path(path).name.lower()       # "tests/Test_Cart.py" -> "test_cart.py"
+    return name.startswith("test_") or name.endswith(("_test.py", *JS_TESTS)) or name == "conftest.py"
+
+
+def commands_for_tests(workspace: Path) -> list:
+    """Return one command for each language that has test files in this folder."""
+    files = [file.relative_to(workspace) for file in sorted(workspace.rglob("*")) if file.is_file() and is_test_file(file.name)]
+    commands = []
+    if any(file.suffix == ".py" for file in files):
+        commands.append(["python", "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider"])
+    scripts = ["./" + file.as_posix() for file in files if file.name.lower().endswith(JS_TESTS) and "node_modules" not in file.parts]
+    if scripts:
+        commands.append(["node", "--test", "--test-isolation=none", "--test-reporter=spec", *scripts])
+    return commands
+
+
+def a_js_test_passed(output: str) -> bool:
+    """Node reports success even when no test ran, so look for a real one in its output."""
+    finished = "ℹ pass" in output                        # missing if the code quit in the middle
+    # An empty file is listed as if it were a test, under its own name
+    return finished and bool(re.search(r"^\s*✔ (?!\S+\.test\.[cm]?js \()", output, re.MULTILINE))
+
+
 class SandboxGone(Exception):
     """The session was deleted while the agent was still working."""
 
@@ -358,17 +386,30 @@ class Sandbox:
         return output
 
     def run_tests(self) -> str:
-        result = subprocess.run(
-            ["docker", "exec", "-e", "PYTHONDONTWRITEBYTECODE=1", self.name,
-             "timeout", "-k", "5", str(TESTS_TIMEOUT),
-             "python", "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-        )
-        self.tests_passed = result.returncode == 0
-        if result.returncode in (124, 137):
-            return f"Stopped: the tests ran for more than {TESTS_TIMEOUT} seconds or used too much memory. Look for an endless loop in the code or the tests, fix it, then run them again."
-        output = result.stdout + result.stderr
-        return output[-4000:]
+        """Run every test file. tests_passed is only True if each language's tests passed."""
+        commands = commands_for_tests(self.workspace)
+        self.tests_passed = bool(commands)               # no tests is not a pass
+        if not commands:
+            return "There are no test files. Tests must be in files like test_cart.py or cart.test.js."
+        outputs = []
+        for command in commands:
+            result = subprocess.run(
+                ["docker", "exec", "-e", "PYTHONDONTWRITEBYTECODE=1", self.name,
+                 "timeout", "-k", "5", str(TESTS_TIMEOUT), *command],
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+            )
+            output = result.stdout + result.stderr
+            if result.returncode in (124, 137):
+                self.tests_passed = False
+                outputs.append(f"Stopped: the tests ran for more than {TESTS_TIMEOUT} seconds or used too much memory. Look for an endless loop in the code or the tests, fix it, then run them again.")
+                continue
+            if result.returncode != 0:
+                self.tests_passed = False
+            elif command[0] == "node" and not a_js_test_passed(output):
+                self.tests_passed = False
+                output += "\nNo JavaScript test passed. Tests must use Node's built-in runner: require('node:test')."
+            outputs.append(output[-4000:])
+        return "\n".join(outputs)
 
 
 DANGEROUS = {"write_file", "edit_file", "run_python", "run_tests"}
@@ -406,7 +447,7 @@ def make_tools(sandbox) -> dict:
         return untrusted(search_text(ws, query))
 
     def run_tests() -> str:
-        """Run all the pytest tests in the workspace and return the results. Use this after changing code, to check that it works."""
+        """Run all the tests in the workspace (pytest for Python, node:test for JavaScript) and return the results. Use this after changing code, to check that it works."""
         return untrusted(sandbox.run_tests())
 
     return {

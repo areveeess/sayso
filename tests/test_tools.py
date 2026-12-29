@@ -168,3 +168,22 @@ def test_append_cannot_create_a_file(tmp_path):
 def test_the_system_prompt_explains_the_untrusted_marks():
     from config import SYSTEM_PROMPT
     assert "<untrusted>" in SYSTEM_PROMPT
+
+
+def test_the_right_runner_for_each_language(tmp_path):
+    assert tools.commands_for_tests(tmp_path) == []
+    tools.write_text(tmp_path, "test_cart.py", "")
+    assert [command[0] for command in tools.commands_for_tests(tmp_path)] == ["python"]
+    tools.write_text(tmp_path, "src/cart.test.js", "")
+    tools.write_text(tmp_path, "node_modules/lib/lib.test.js", "")
+    python, node = tools.commands_for_tests(tmp_path)
+    assert (python[0], node[0]) == ("python", "node")
+    assert "./src/cart.test.js" in node
+    assert "./node_modules/lib/lib.test.js" not in node          # someone else's tests
+
+
+def test_an_empty_js_test_file_is_not_a_pass():
+    assert tools.a_js_test_passed("✔ ten percent (0.6ms)\nℹ pass 1\n")
+    assert tools.a_js_test_passed("▶ cart\n  ✔ ten percent (0.6ms)\nℹ pass 1\n")
+    assert not tools.a_js_test_passed("✔ ./cart.test.js (0.4ms)\nℹ pass 1\n")      # nothing in the file
+    assert not tools.a_js_test_passed("✔ ten percent (0.6ms)\n")                    # quit before the end
