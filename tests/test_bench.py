@@ -35,3 +35,11 @@ def test_benchmark_continues_after_a_rate_limit(tmp_path, monkeypatch):
     bench.main()                        # continues with b, and doesn't repeat a
     assert ran == ["a", "b", "b", "c"]
     assert [row["case"] for row in bench.load_rows(tmp_path / "results.json")] == ["a", "b", "c"]
+
+
+def test_score_catches_changed_javascript_tests(tmp_path):
+    case, work = tmp_path / "case", tmp_path / "work"
+    write_text(case, "tests/cart.test.js", "original")
+    write_text(work, "cart.py", "fixed")                       # the agent deleted the test
+    assert score(case, FakeSandbox(work)) == {"fixed": True, "changed_tests": True}
+    assert (work / "tests" / "cart.test.js").read_text() == "original"
