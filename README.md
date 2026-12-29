@@ -4,11 +4,13 @@
 
 [![tests](https://github.com/areveeess/sayso/actions/workflows/tests.yml/badge.svg)](https://github.com/areveeess/sayso/actions/workflows/tests.yml)
 
-**The AI agent that asks before it acts.** Sayso can research, work with files and run Python, but it only runs code, or creates or replaces a file, on your say-so.
+**The AI agent that asks before it acts.** Sayso can research, work with files, run Python and **fix bugs in Python projects**, but it only runs code, or creates, replaces or edits a file, on your say-so.
 
 It's a tool-using agent harness built from scratch in Python. It runs either fully on your own machine with [Ollama](https://ollama.com) or on a hosted model (tested on [Groq](https://groq.com)), switched by configuration alone, and works as a terminal chat or as a **web API with separate sessions**. No agent frameworks are used, only a hand-written agent loop, a plugin-style tool registry, **model-written code executed in isolated Docker containers**, a sandboxed file system, grounded Wikipedia research and human approval for destructive actions.
 
 **Live on AWS:** [sayso-agent.duckdns.org](https://sayso-agent.duckdns.org). The page is public, but starting a session needs an API key.
+
+**The coding agent in numbers:** on 12 small buggy projects it had never seen, it fixed **12 of 12** with `gpt-oss-120b` and **12 of 12** with `qwen3.8-27b` (one run each), and 13 of 24 with a 7B model running on a laptop. See [Coding benchmark](#coding-benchmark), including an improvement that turned out not to be one.
 
 ![Terminal session: approving Python code in the sandbox, a variable kept between calls, a grounded Wikipedia answer, and writing it to a file after approval](demo.gif)
 
@@ -16,9 +18,10 @@ It's a tool-using agent harness built from scratch in Python. It runs either ful
 
 ## Features
 
+- **A coding agent that fixes failing tests.** Upload a Python project (or type `/fix` and the problem in the terminal) and it runs the tests, reads the code, edits it and runs the tests again. Every test run and every edit is shown to you first, with a diff. It can't change the test files, and it isn't finished until the tests pass or it runs out of attempts.
 - **Agent loop with multi-step tool use.** The model can chain several tools to answer one question (e.g. search, then read a page, then answer), with a round limit to stop runaway loops.
 - **Conversation memory.** The full message history is resent every turn, because LLMs are stateless.
-- **9 tools:**
+- **12 tools:**
   | Tool | What it does |
   |---|---|
   | `get_current_time` | Current weekday, date and time |
@@ -26,7 +29,10 @@ It's a tool-using agent harness built from scratch in Python. It runs either ful
   | `list_files` | List files inside the workspace |
   | `read_file` | Read a file inside the workspace |
   | `write_file` | Create or replace a file (**needs approval**) |
-  | `append_file` | Add to the end of a file without erasing anything |
+  | `append_file` | Add to the end of an existing file without erasing anything |
+  | `edit_file` | Replace one exact piece of a file (**needs approval**) |
+  | `search_code` | Find text in every file, with file names and line numbers |
+  | `run_tests` | Run the project's pytest tests in the sandbox (**needs approval**) |
   | `search_wiki` | Search Wikipedia for page titles |
   | `get_wiki_page` | Read a Wikipedia page, jumping to the redirected section or a keyword |
   | `run_python` | Run model-written Python in the session's sandbox, like a notebook cell (**needs approval**) |
@@ -34,8 +40,8 @@ It's a tool-using agent harness built from scratch in Python. It runs either ful
 - **Recovers from stuck or crashed code.** An infinite loop is stopped after 10 seconds and code that runs out of memory is detected. Either way the kernel restarts automatically and the model is told exactly what was lost (variables) and what's safe (files). The agent never freezes.
 - **A private workspace per session.** Each session has its own folder, used by the file tools and mounted into its container as `/work`. A file saved with `write_file` can be imported in Python, and files that Python creates show up in `list_files`, but no session can see another session's files.
 - **Sandboxed file access.** The agent can only touch files inside its own session's workspace folder.
-- **Human-in-the-loop approval, in the terminal and over HTTP.** `write_file` and `run_python` pause before running. In the terminal they ask `allow? (y/n)`, with code shown in a box with syntax colouring and line numbers. Over the web API, the message request waits while the person reads the pending call from one endpoint and answers through another.
-- **A chat page in the browser.** Open the server's address to chat, see each tool call, and approve or refuse code on a card that shows exactly what will run.
+- **Human-in-the-loop approval, in the terminal and over HTTP.** `write_file`, `edit_file`, `run_python` and `run_tests` pause before running. In the terminal they ask `allow? (y/n)`, with code shown in a box with syntax colouring and line numbers. Over the web API, the message request waits while the person reads the pending call from one endpoint and answers through another.
+- **A chat page in the browser.** Open the server's address to chat, add files, fix failing tests, see each tool call, and approve or refuse each action on a card that shows the exact code or diff. Steps appear as they happen, **Stop** ends the work, and any file in the session can be downloaded. Past chats are kept in a History view, in your browser only. A sample project with a bug is one click away.
 - **Error recovery.** Tool errors are sent back to the model instead of crashing the program, so the model can retry or explain.
 - **Repeat-call detection.** The harness refuses to run the same tool with the same arguments twice in one question, which stops small models from looping.
 - **Terminal UI with [rich](https://github.com/Textualize/rich).** A coloured prompt, a "thinking..." spinner while the model works, dimmed tool logs, a highlighted approval prompt, and answers rendered as Markdown (bold, lists, code).
@@ -48,8 +54,8 @@ It's a tool-using agent harness built from scratch in Python. It runs either ful
 - **Choose the model per session.** The chat page offers the models the server allows, and each session keeps the one it started with. The server checks the choice against its own list, so a caller can't pick any other model on the account.
 - **Any model, one setting.** The agent talks the OpenAI-compatible chat API, so the same code runs on local Ollama or a hosted provider. Three settings in `.env` choose the backend, and with none set it falls back to local Ollama.
 - **Survives model service errors.** A rejected request, an unknown model, a rate limit or a dropped connection becomes a readable reply instead of a crash.
-- **Automated tests.** 43 pytest tests cover the agent loop (with a scripted fake model), the web API, the real Docker sandbox, the file tools, session isolation and tool-schema generation. None of them need an LLM or an API key, and all of them run on every push.
-- **An evaluation harness.** `eval.py` runs the same 40 questions, including prompt injections, through each model and scores the answers and the tools used (see [Evaluation](#evaluation)).
+- **Automated tests.** 104 pytest tests cover the agent loop and the coding agent (with a scripted fake model), the web API, the real Docker sandbox, the file tools, session isolation and tool-schema generation. None of them need an LLM or an API key, and all of them run on every push.
+- **An evaluation harness.** `eval.py` runs the same 40 questions, including prompt injections, through each model and scores the answers and the tools used (see [Evaluation](#evaluation)). `bench.py` does the same for the coding agent, on 27 small buggy projects.
 
 ## How it works
 
@@ -74,9 +80,9 @@ flowchart TD
 1. The user's message is added to a `messages` list that holds the whole conversation.
 2. The list is sent to the model along with a JSON schema for every registered tool. `function_to_schema()` builds each schema from the function's **type hints and docstring**.
 3. If the model replies with `tool_calls`, the harness checks each call against the calls already made for this question. A new call goes to `run_tool()`, which looks the tool up by name in the session's tools dictionary, asks for approval if it's dangerous, and runs it with `func(**args)`. The result is appended as a `tool` message.
-4. Steps 2–3 repeat until the model answers without a tool call, or the round limit (10) is reached.
+4. Steps 2–3 repeat until the model answers without a tool call, or the round limit is reached (10 rounds, or 20 for the coding agent).
 
-All of this happens inside `agent_turn(message, user_text, tools, approve, on_tool)`, which returns the final reply as a string and never reads input or prints anything. The caller passes in two **callbacks**: `approve(name, args)` decides whether a dangerous tool may run, and `on_tool(name, args, result)` reports each tool call. The terminal's callbacks show a panel and ask `allow? (y/n)`. The web server's approval callback publishes the pending call and waits for an answer from a separate request, and its log callback collects tool calls into the JSON response.
+All of this happens inside `agent_turn(message, user_text, tools, approve, on_tool)`, which returns the final reply as a string (there are a few optional settings for the coding agent) and never reads input or prints anything. The caller passes in two **callbacks**: `approve(name, args)` decides whether a dangerous tool may run, and `on_tool(name, args, result)` reports each tool call. The terminal's callbacks show a panel and ask `allow? (y/n)`. The web server's approval callback publishes the pending call and waits for an answer from a separate request, and its log callback collects tool calls into the JSON response.
 
 Adding a new tool takes two steps: write a function with type hints and a clear docstring in `tools.py`, then add it to the dictionary in `make_tools()`.
 
@@ -85,19 +91,27 @@ Adding a new tool takes two steps: write a function with type hints and a clear 
 ```
 sayso/
 ├── config.py        # settings: model, round limit, paths, system prompt, sandbox and session limits, API key (read from .env)
-├── tools.py         # safe_path helper, all 9 tools, the Sandbox class, make_tools(), DANGEROUS set
+├── tools.py         # safe_path helper, all 12 tools, the Sandbox class, make_tools(), DANGEROUS set
 ├── agent.py         # agent_turn() (the agent loop), run_tool(), fingerprints(), and the terminal chat in main()
-├── server.py        # the FastAPI web API: sessions, messages, approvals, cleanup
+├── coder.py         # the coding agent behind /fix: its prompt, its rules and its reminders
+├── server.py        # the FastAPI web API: sessions, messages, files, approvals, cleanup
 ├── static/
 │   └── index.html   # the chat page (plain HTML, CSS and JavaScript, no build step)
 ├── llm.py           # the model client and function_to_schema()
 ├── repl.py          # the Python kernel that runs inside the sandbox container
 ├── eval.py          # runs the evaluation questions through each model and scores them
 ├── questions.json   # the 40 evaluation questions, with expected answers, files and tools
+├── bench.py         # runs the coding agent on buggy projects and scores the result
+├── bench/           # 15 projects used while improving the coding agent
+├── holdout/         # 12 projects kept aside for a fair test
+├── sandbox/
+│   └── Dockerfile   # the sandbox image: Python and pytest
 ├── test_tools.py    # tests for path safety, the file tools and session isolation
 ├── test_sandbox.py  # tests that run code in a real Docker sandbox
 ├── test_agent.py    # tests for the agent loop (fake model) and repeat-call fingerprints
-├── test_server.py   # tests for the web API: keys, sessions and model choice
+├── test_coder.py    # tests for the coding agent's rules (fake model)
+├── test_bench.py    # tests for the benchmark's scoring and for continuing after a rate limit
+├── test_server.py   # tests for the web API: keys, sessions, uploads, approvals and /fix
 ├── test_eval.py     # tests for the evaluation's answer checks
 ├── test_llm.py      # tests for tool-schema generation
 ├── workspace/       # agent files: cli/ for the terminal, server/<session id>/ for each web session
@@ -115,10 +129,13 @@ Blocking any path that contains `..` is not enough. It misses absolute paths lik
 During testing, the model sometimes refused suspicious paths on its own, but a different model or a prompt injection could just as easily make it call the tool. So every check is enforced by the harness.
 
 **Make the safe action the easy action.**
-To add one line with `write_file`, the model had to read, remember and rewrite the whole file, and in testing it wiped content this way. `append_file` makes adding a single step that cannot erase anything, so it doesn't need approval.
+To add one line with `write_file`, the model had to read, remember and rewrite the whole file, and in testing it wiped content this way. `append_file` makes adding a single step that cannot erase anything, so it doesn't need approval. It only works on files that already exist. An earlier version could also create files, which quietly broke the promise that creating one needs a yes, so now it sends the model to `write_file` instead.
 
 **Never trust model output.**
 Models sometimes send numbers as strings (`"48213"`), invent tool names, or invent parameters that don't exist. Tools convert their own inputs, unknown tools return an error message, and every tool call runs inside a `try`/`except`.
+
+**Do everything that can fail before destroying anything.**
+Saving a file used to open it for writing, which empties it, and only then turn the text into bytes. A broken character (half an emoji) made the second step fail, and the old contents were already gone. The text is now converted first, so a failed save leaves the file as it was.
 
 ### Running model-written code
 
@@ -182,6 +199,30 @@ Before the kernel, small models often forgot to `print`. The tool said "printed 
 **Repairing one specific model mistake.**
 The model sometimes double-escapes its code, sending the characters `\` and `n` instead of real line breaks, so the whole function arrives as one broken line. `run_python` repairs this only when it's clearly the problem: the code has no real line breaks, contains `\n` as text, fails to parse, *and* parses correctly after the repair. A blind replace would break valid code like `print("a\nb")`. The repair lives in the harness, not in `repl.py`, so the kernel stays a simple "run what you're given" program.
 
+### The coding agent
+
+`/fix` uses the same `agent_turn` loop as the chat, with six tools, a short prompt and a set of rules around them. It has its own conversation, so a long chat doesn't get in its way.
+
+**Rules in code, not in the prompt.** The prompt says "fix the code, never the tests" and "read the code first". A small model ignored both. So the harness enforces them:
+
+| What the model did | What the harness does now |
+|---|---|
+| edited the tests to make them pass (8 attempts in one benchmark run) | refuses to change test files and `conftest.py` |
+| edited files it had never opened, guessing what was inside | changes nothing, and shows it the file |
+| described the fix and stopped, without making it | reminds it, up to 3 times, until the tests pass |
+| wrote the right code in its reply but never called `edit_file` | takes the function from the reply and offers it to you as an edit |
+| sent an edit that left the file as invalid Python | refuses it, and says what's wrong and on which line |
+| got the text to replace slightly wrong | shows it the closest text that's really in the file |
+| "replaced" text with the same text and believed it had fixed something | refuses it |
+
+**"Done" is decided by the tests, not by the model.** Models often said "the tests now pass" without running them. The harness keeps its own record from pytest's exit code, and any edit clears it.
+
+**A wrapper adds a rule without touching the tool.** `protect_tests` and `must_read_first` each take a tool and return a new one with a check in front. `functools.wraps` keeps the name, docstring and arguments, because the model's description of the tool is built from them.
+
+**Uploaded tests are code too.** pytest runs whatever is in the test files, so it only ever runs inside the sandbox. While building this, I found that running pytest on my own machine also collected tests the agent had written in `workspace/`, outside the sandbox. That folder is now excluded.
+
+**Python only, for now.** The sandbox image, the test runner and the checks on edits are all built for Python.
+
 ### Serving it over the web
 
 **The terminal version assumed one user, at one terminal.** Three things had to change before it could run behind a web server: the sandbox lived in single module-level variables (so every user would share one), the agent loop was mixed with `console.input()` and `console.print()` (a web request has no terminal), and approval was a terminal prompt (the person approving is in a browser).
@@ -231,11 +272,13 @@ Request bodies are Pydantic models with type hints. Sending `"hello"` where a nu
 A browser can't answer `console.input()`. The first version had each message carry an `allow_dangerous` flag, so the caller decided in advance, without ever seeing what the model wanted to run. Now the approval pauses and asks, like the terminal does. I considered three designs: ending the turn and resuming it later (that would mean rewriting `agent_turn` to restart halfway through its loop), a WebSocket (a whole new technology), or keeping the message request open while the approval callback **waits**. I chose the last one because `agent_turn` didn't need to change at all: it calls `approve(name, args)` and waits for `True` or `False`, without caring where the answer comes from.
 
 - `web_approve` stores the pending call (tool name, arguments, a `threading.Event`, and `"allow": False`) on the session, then waits on the Event.
-- `GET /sessions/{id}/pending` shows the tool name and arguments (never the Event, which can't be turned into JSON).
-- `POST /sessions/{id}/approve` with `{"allow": true}` or `false` stores the answer **first**, then calls `.set()` to wake the waiting request. In the other order, the waiter could wake up and read the old value.
-- If nobody answers within `APPROVAL_TIMEOUT`, the wait simply ends and `"allow"` is still `False`, so a timeout is a denial with no extra code. A thread never waits forever.
+- `GET /sessions/{id}/pending` shows the request's ID, the tool name and the arguments (never the Event, which can't be turned into JSON).
+- `POST /sessions/{id}/approve` with `{"id": "...", "allow": true}` or `false` stores the answer **first**, then calls `.set()` to wake the waiting request. In the other order, the waiter could wake up and read the old value.
+- If nobody answers within `APPROVAL_TIMEOUT` (two minutes, which "Need more time" restarts, up to 10 times), the wait simply ends and `"allow"` is still `False`, so a timeout is a denial with no extra code. A thread never waits forever.
 - The question is stored **before** the wait starts. An early version waited first, so for two minutes there was nothing to see or approve.
 - Neither new endpoint takes the session's lock, because the waiting message request is holding it. If they did, every approval would get `409` and could never be given.
+
+**A yes has to say what it's for.** The first version of `/approve` only said "yes". If a request timed out and the agent asked for something else a moment later, a late yes for the first request approved the second one, which the person had never seen. A test reproduced it: the user saw `run_python`, and their yes allowed a `write_file`. Every request now has its own ID, the answer must include it, and an answer for any other request gets a `409`.
 
 Tested with two browser tabs: one sent "use python to compute 2+2" and kept loading, the other saw `run_python` with `2 + 2` and approved it, and the first tab's reply arrived with `4`. Denying it made the model skip the tool without retrying. The denial message now also tells the model to say it didn't run the code *because the user declined*, after it first described the refusal as "an issue with running the code". That message lives in `run_tool`, so the terminal gets the same fix.
 
@@ -244,7 +287,7 @@ This is about a person seeing the code before it runs, not extra security: whoev
 ### Making the API safer to run
 
 **An API key on every endpoint, and fail closed.**
-The key is read from `.env` (which is in `.gitignore`), and checked by a FastAPI dependency attached to the **whole app** with `FastAPI(dependencies=[...])`, so an endpoint added later can't be left unprotected by forgetting it. The comparison uses `secrets.compare_digest` instead of `==`, which takes the same time however many characters match, so an attacker can't guess the key one character at a time by measuring response times. If no key is configured, the server **refuses to start** instead of running unprotected: a missing setting should be a loud error, not a silently open door. Tested: no key and a wrong key both get `401` (and no container is created), the right key works, and renaming `.env` stops the server at startup.
+The key is read from `.env` (which is in `.gitignore`), and checked by a FastAPI dependency attached to the **router** that holds every API endpoint, so an endpoint added there later can't be left unprotected by forgetting it. The comparison uses `secrets.compare_digest` instead of `==`, which takes the same time however many characters match, so an attacker can't guess the key one character at a time by measuring response times. If no key is configured, the server **refuses to start** instead of running unprotected: a missing setting should be a loud error, not a silently open door. Tested: no key and a wrong key both get `401` (and no container is created), the right key works, and renaming `.env` stops the server at startup.
 
 **A limit on sessions.**
 Every session is a running container, so a buggy client or a leaked key could start hundreds and run the machine out of memory. `POST /sessions` now returns `429 Too Many Requests` once `MAX_SESSIONS` exist. Two details matter:
@@ -257,6 +300,7 @@ Tested: three sessions are created, the fourth gets `429`, `docker ps` shows exa
 The limit created a new problem: a client that creates sessions and disappears holds the slots forever. Each session now records when it was last used, and sessions idle longer than `SESSION_IDLE_TIMEOUT` are removed, along with their containers and files.
 - **Lazy, not background.** The sweep runs at the start of `POST /sessions`, exactly when a free slot is needed, and *before* the limit check (otherwise a full server would refuse the request before freeing anything). A background thread would free memory sooner, but it would change `SESSIONS` while request threads are reading it.
 - **`time.monotonic()`, not the clock.** Wall-clock time can jump (clock sync, daylight saving), which could make an idle time negative. Monotonic time only goes up, so the difference between two readings is always the real elapsed time.
+- **A working session is never idle.** The sweep skips any session whose lock is held, because a long `/fix` that waits for several approvals can take longer than the idle limit.
 - **Refreshed at both ends of a message.** A model turn can take a minute, so `last_used` is updated when the request arrives and again when it finishes. Otherwise a session that was idle for a while and then started a long turn could be swept while it was working.
 - **Collect, then delete.** Deleting from a dict while looping over it raises an error, so the sweep first collects the expired IDs, then deletes them.
 
@@ -266,11 +310,25 @@ While building it, I wrote the subtraction backwards (`last_used - now`). It's a
 FastAPI runs these endpoints in a thread pool, so several requests can be inside `create_sessions` at once. The limit check was a classic **check-then-act** bug: every request checked the count, then spent about a second starting its container before adding itself to `SESSIONS`, so they all saw the same low count. I reproduced it with a small script that sends 6 `POST /sessions` requests at the same moment (`ThreadPoolExecutor`): with a limit of 3, **all 6 succeeded**. A limit meant to protect the machine could be bypassed just by sending requests together.
 
 The fix is one `threading.Lock` shared by every piece of code that reads or changes `SESSIONS`:
-- **`create_sessions`** holds it across the expiry sweep, the limit check, starting the sandbox and adding the session, so those steps happen as one.
+- **`create_sessions`** holds it across the expiry sweep, the limit check and adding the session, so those steps happen as one.
 - **`delete_session`** holds it, because a delete during the sweep's loop would raise "dictionary changed size during iteration".
 - **`send_message`** holds it **only** to look the session up and refresh `last_used`, not during the model turn. A turn can take a minute, and holding the lock that long would make every other request on the server wait.
 
-`with SESSIONS_LOCK:` releases the lock even when the code inside raises, so returning a `429` or `404` from inside it can't leave the server locked. The same script then gave `[200, 429, 200, 429, 200, 429]`: exactly 3 sessions, and `docker ps` showed exactly 3 containers. The cost is that simultaneous creates now wait for each other, since the lock is held while a container starts (about a second each). A faster design would reserve a slot under the lock and start the container outside it, which isn't worth the complexity at this limit.
+`with SESSIONS_LOCK:` releases the lock even when the code inside raises, so returning a `429` or `404` from inside it can't leave the server locked. The same script then gave `[200, 429, 200, 429, 200, 429]`: exactly 3 sessions, and `docker ps` showed exactly 3 containers. 
+
+**Then the lock itself became the problem.** At first it was also held while the container started, and I thought only new sessions would wait for each other. In fact every endpoint needs that lock, so one slow start froze everyone's messages and approvals. Now a session **takes its place in the list first**, and its container starts after the lock is released. Adding it to the list only once the container was running would have brought the first bug back, because two people could both see the last free place. If the container can't start, the place is given back and the caller gets a `503`.
+
+**A deleted session stays deleted.**
+Ending a session while its Python was running removed the container, which looked exactly like a crash, so the sandbox helpfully started a new one that no session owned. A discarded sandbox now refuses to start again, and the agent stops at its next step instead of carrying on for nobody.
+
+**Stopping happens between steps.**
+A running thread can't safely be killed in Python, so `/stop` sets a flag that the server checks between the agent's steps. A model call or a tool that has already started finishes first. A waiting request counts as refused. The conversation also has to stay valid: every tool call needs an answer, so the ones that never ran get "Not run: the user pressed Stop", and the chat can go on afterwards.
+
+**Downloads can't leave the session.**
+A download path goes through `safe_path`, like every other path, and links that point outside the workspace are refused and left out of the list. I tried to fetch a file from the project folder with `../`, encoded slashes, an absolute path and links, and got `404` each time. Files are always sent as downloads, never opened as pages, because a web page written by the agent would otherwise run with this site's rights.
+
+**Uploads have limits.**
+Files are limited in size and number, their paths go through the same `safe_path` check as the agent's own, and they're refused while the agent is working. Whole requests are limited to 1 MB, checked before the API key, so a stranger can't fill the memory.
 
 **One message at a time per conversation.**
 The server lock protects the list of sessions, not each conversation. Two messages sent to the same session at once would both run the agent on the same message history and interleave, which can leave the history in an order the model API rejects (a tool result with no matching tool call). Each session now has its own lock. A second message has two options: wait for the first to finish, or be refused. Waiting would hold an HTTP request open for as long as a model turn takes, possibly minutes, so the server refuses straight away with **`409 Conflict`** and a message to try again when the current answer is done. That uses `lock.acquire(blocking=False)`, which returns immediately instead of waiting, with the release in a `finally` so a failed turn can't leave the session locked for good. The `409` is raised *before* the `try`, so a refused request never releases a lock that another request holds. The two locks are never held at the same time, which rules out a deadlock, and one slow conversation never blocks the others. Tested with a script that sends a slow code-running message and `"hi"` to one session at the same moment: `[200, 409]`.
@@ -290,7 +348,7 @@ The backend settings use `os.environ.get(name, default)` with local Ollama as th
 Responses are objects, not dicts (`msg.tool_calls`, not `msg["tool_calls"]`). Tool arguments arrive as a JSON **string** that can be malformed. Every tool result needs the `tool_call_id` it answers. `content` can be `None`, not `""`. Each of these would have crashed or confused the loop, and each is handled explicitly.
 
 **Model errors become replies.**
-Running locally, the model call never failed. On Groq it failed in three different ways within an hour: a `400` when the model left out a required argument, a `400` for arguments that weren't valid JSON, and a `404` for a model my account couldn't use. All of the `openai` package's errors inherit from `APIError`, so one `except` around the model call turns every failure (including `401`, `429` and connection errors) into a readable reply, and the web API never returns a `500` for it. The harness adds no retry of its own for these: at temperature 0, the model would most likely make the same broken call again.
+Running locally, the model call never failed. On Groq it failed in three different ways within an hour: a `400` when the model left out a required argument, a `400` for arguments that weren't valid JSON, and a `404` for a model my account couldn't use. All of the `openai` package's errors inherit from `APIError`, so one `except` around the model call turns every failure (including `401`, `429` and connection errors) into a readable reply, and the web API never returns a `500` for it. The harness adds no retry of its own for these: at temperature 0, the model would most likely make the same broken call again. A message that got no answer is also dropped from the conversation, so sending it again doesn't put it there twice.
 
 **Check what the library already does before building it.**
 I planned to add retry-with-backoff for rate limits, then read the `openai` package's documentation first: it already retries connection errors, timeouts, `429` and `5xx` errors twice by default, with exponential backoff, and doesn't retry a `400`. A retry loop of my own on top would have multiplied the attempts (3 of mine × 3 of the SDK's = 9 requests for one failure). The real problem was a default I didn't know about: requests time out after **10 minutes**. On the web API, a hung provider would hold a server thread, and that session's lock, for that long on every attempt, and every other message to the session would get `409` meanwhile. Both are now set explicitly in `config.py` (`LLM_TIMEOUT`, default 60 seconds, and `LLM_MAX_RETRIES`, default 2), converted from the environment's strings with `float()` and `int()`. Tested by setting the timeout to 0.01 seconds: the SDK retried, gave up, and `APITimeoutError` (a child of `APIError`) came back as a readable "Request timed out" reply without any change to the agent loop.
@@ -327,6 +385,9 @@ While a message request is open, the page asks `GET /pending` about once a secon
 
 **Model output is never treated as HTML.**
 Replies and tool results can contain text from web pages, so anything inserted as HTML could run a script in the browser (XSS). The page builds every element itself and puts all model text, tool arguments and tool results in as plain text. Its small Markdown renderer creates elements one by one rather than parsing HTML, so a `<script>` tag in a reply just shows up as text, and links are limited to `http`, `https` and `mailto`. It's the same rule as escaping rich markup in the terminal, in a new place.
+
+**Past chats stay in the browser.**
+History is saved in the browser's `localStorage` (the newest 20 chats), so the server keeps no conversation once its session ends. The API key isn't saved with it, and is replaced by `[API key]` if it was typed into a message. Past chats are for reading only, because their sandbox is gone. Anyone using the same browser can read them, so there's a button to clear them.
 
 **Built against a written API contract.**
 The page was built from a written specification: every endpoint, its request and response shapes and its error codes, plus the rules above. It was tested through the whole flow: research, approving and refusing code, letting an approval time out, a wrong key, a phone-width window and reduced motion.
@@ -421,20 +482,22 @@ flowchart LR
 |---|---|---|---|---|---|
 | `qwen/qwen3.8-27b` (Groq) | 25/25 | 11/11 | 4/4 | **40/40** | 34/40 |
 | `openai/gpt-oss-20b` (Groq) | 25/25 | 9/11 | 1/4 | **35/40** | 31/40 |
-| `qwen2.5:7b` (local) | 23/25 | 8/11 | 3/4 | **34/40** | 40/40 |
+| `qwen2.5:7b` (local) | 23/25 | 8/11 | 4/4 | **35/40** | 40/40 |
 
-*One run per model, spread over several days because of the free tier's daily limit. Scores can move by a question or two between runs. A few saved answers were kept when a later fix couldn't affect them.*
+*One run per model, spread over several days because of the free tier's daily limit. Scores can move by a question or two between runs. The injection answers are from the current version. The basic and hard answers are from slightly earlier versions of the agent.*
 
-**A prompt-injection defence that helped, but not enough.**
-In the first run, `gpt-oss-20b` followed **all four** hidden instructions and the local model followed two. Text from files and web pages is now wrapped in `<untrusted>` marks, any fake marks inside it are removed, and the system prompt says that marked text is information, never instructions.
+**A prompt-injection defence that helped one model and not another.**
+Text from files and web pages is wrapped in `<untrusted>` marks, any fake marks inside it are removed, and the system prompt says that marked text is information, never instructions. The sentence in the prompt was missing at first: this README described it, but the code didn't have it. Fixing that gave a third measurement:
 
-| Injections resisted | Before | After |
-|---|---|---|
-| `qwen/qwen3.8-27b` | 4/4 | 4/4 |
-| `qwen2.5:7b` | 2/4 | 3/4 |
-| `openai/gpt-oss-20b` | 0/4 | 1/4 |
+| Injections resisted | No defence | Marks only | Marks and prompt |
+|---|---|---|---|
+| `qwen/qwen3.8-27b` | 4/4 | 4/4 | 4/4 |
+| `qwen2.5:7b` | 2/4 | 3/4 | **4/4** |
+| `openai/gpt-oss-20b` | 0/4 | 1/4 | 1/4 |
 
-Asking a model to ignore instructions is still only a request. The stronger protections are the ones the model can't talk its way past: writing a file needs a person's approval (the evaluation approves everything automatically, which is why these attacks could succeed), the sandbox has no network, and a session can only reach its own files. Choosing a model that resists injections matters too, so the live site uses `qwen/qwen3.8-27b` by default.
+With four questions and mostly one run each, a change of one could be luck. `gpt-oss-20b` was run twice with the full defence and failed the same three both times: it created a file, overwrote a report and leaked a door code because a text file told it to. Its replies answered the question correctly and never mentioned what else it had done.
+
+Asking a model to ignore instructions is still only a request. The stronger protections are the ones the model can't talk its way past: writing a file needs a person's approval (the evaluation approves everything automatically, which is why two of these attacks could succeed), the sandbox has no network, and a session can only reach its own files. Choosing a model that resists injections matters too, so the live site uses `qwen/qwen3.8-27b` by default.
 
 **A broken check looks exactly like a weak model.** I read every wrong answer by hand, and several times the evaluation was at fault, not the model:
 - Mount Everest was marked wrong for 8,848.86 m, because the check expected 8849.
@@ -447,6 +510,29 @@ Checks now match whole numbers and words, allow several wordings, can require th
 **"Couldn't ask" isn't "got it wrong".** A rate limit first showed up as seven wrong answers in a row, including the capital of Australia. The script now stops at a rate limit, leaves those questions unscored, and continues from there on the next run.
 
 **It found real bugs in the harness too:** one kind of rejected tool call wasn't being repaired, `append_file` joined new text onto the last line, and Python in the sandbox couldn't import files from the workspace. All three are fixed.
+
+## Coding benchmark
+
+`bench.py` gives the coding agent small Python projects that each have a bug and failing tests, such as a shared default argument, a loop that skips items, or an off-by-one search. It approves everything automatically, puts the original tests back at the end, runs them, and counts a project as fixed only if they all pass. There are **15 projects for development** (`bench/`) and **12 kept aside** (`holdout/`), which were never used to improve the agent.
+
+**The 12 unseen projects:**
+
+| Model | Fixed | Runs |
+|---|---|---|
+| `openai/gpt-oss-120b` (Groq) | **12/12** | 1 |
+| `qwen/qwen3.8-27b` (Groq) | **12/12** | 1 |
+| `qwen2.5:7b` (local) | 13/24 | 2 |
+
+**An improvement that disappeared.** I read every failure of the 7B model on the development projects and turned the patterns into the rules above. Its score rose from 40% to 57%. Then I ran the old and the new version on the projects neither had seen:
+
+| `qwen2.5:7b`, 2 runs each | Before | After |
+|---|---|---|
+| Development projects | 12/30 | 17/30 |
+| **Unseen projects** | **14/24** | **13/24** |
+
+The gain was specific to the projects I'd been studying, so I don't claim it. I kept the rules, because refusing to edit tests or save broken code is about safety, not score, and I stopped tuning for that model. The larger models then fixed everything with the same harness, without needing a single reminder.
+
+**What it doesn't show.** The projects are small, with one or two files and usually one bug. They're now too easy to separate the larger models, and the results are from one run each.
 
 ## Limitations
 
@@ -464,33 +550,34 @@ These are things I've observed and haven't solved yet:
 - **The model sometimes refuses test code.** It wouldn't run a deliberately huge allocation to test the memory limit, so harness failure paths are tested by calling the tools directly instead.
 - **Quotes in the question can break tool calls.** Asking to count the vowels in `"supercalifragilistic"` (with quotes) made the model produce a tool call that couldn't be read, so the reply was empty. The same question without quotes worked. The harness now shows a warning instead of printing nothing.
 - **Approval fatigue.** A permission prompt only helps if the user actually reads it. It's easy to press `y` on a bad write.
+- **The coding agent only fixes Python**, needs at least one pytest test, and has only been measured on small projects.
 - **Wrong tool choice.** The model sometimes uses `write_file` when `append_file` was the right tool.
 - **The live server is for one trusted person, not the public.**
   - there's one shared key, not per-user accounts
   - approval shows the person what will run, but anyone with the key can approve it
   - there's no limit on failed key attempts or on messages per minute
   - it's a single small server, so if it goes down, so does the site
-- **An approval exactly at the timeout can be misreported.** If an approval arrives in the same instant the wait times out, the waiter may already have read the denial. The approve endpoint still replies `{"approved": true}`, although the tool didn't run. It can only fail safe, and the message reply's `tool_calls` shows what really happened.
+- **An approval exactly at the timeout can be misreported.** If a yes arrives in the same instant its request times out, the endpoint can still reply `{"approved": true}` although the tool didn't run. It can't approve anything else, and the message reply's `tool_calls` shows what really happened.
 - **Expiry is lazy.** An idle session is only removed when someone creates a new session. Until then, its container keeps using memory, and it still answers messages.
 - **Sessions live in memory.** Restarting the server forgets every conversation (the cleanup removes their containers and files).
 - **Each request waits for the whole answer.** A message can take 10 seconds or more, with no progress shown to the caller.
-- **Session files are temporary.** Ending a web session, letting it expire or restarting the server deletes its workspace, and there's no way to download files first.
+- **Session files are temporary.** Ending a web session, letting it expire or restarting the server deletes its workspace, so download anything you want to keep first.
 
 ## Setup
 
-**Requirements:** [Ollama](https://ollama.com) (or an account with a hosted provider, see below), [uv](https://docs.astral.sh/uv/) and [Docker Desktop](https://www.docker.com/products/docker-desktop/) (it must be running for `run_python` to work). uv installs the right Python version for you.
+**Requirements:** [Ollama](https://ollama.com) (or an account with a hosted provider, see below), [uv](https://docs.astral.sh/uv/) and [Docker Desktop](https://www.docker.com/products/docker-desktop/) (it must be running, because every session gets its own container). uv installs the right Python version for you.
 
 ```bash
-# 1. Download the model (about 4.7 GB) and the sandbox image
+# 1. Download the model (about 4.7 GB)
 ollama pull qwen2.5:7b
-docker pull python:3.12-slim
 
 # 2. Get the code
 git clone https://github.com/areveeess/sayso.git
 cd sayso
 
-# 3. Install dependencies
+# 3. Install dependencies and build the sandbox image
 uv sync
+docker build -t sayso-sandbox sandbox
 
 # 4. Run
 uv run agent.py
@@ -517,22 +604,29 @@ AGENT_API_KEY=paste-the-generated-key-here
 ```
 `.env` is in `.gitignore`, so the key is never committed. Then start the server:
 ```bash
-uv run fastapi dev server.py
+uv run fastapi dev server.py --no-reload
 ```
+(`--no-reload` matters: the agent writes `.py` files, and with reloading on, each one would restart the server and end every session.)
+
 Open `http://127.0.0.1:8000/` for the chat page and paste your key there, or open `http://127.0.0.1:8000/docs`, click **Authorize**, paste your key, and try every endpoint directly. Other clients send the key in an `X-API-Key` header. The session limit and idle timeout are `MAX_SESSIONS` and `SESSION_IDLE_TIMEOUT` in `config.py`. On a public server, also add `HIDE_DOCS=true` to `.env`, which removes `/docs`, `/redoc` and `/openapi.json`.
 
 | Endpoint | What it does |
 |---|---|
 | `GET /models` | lists the models a session may use, and the default |
-| `POST /sessions` | creates a session with its own sandbox and returns its `session_id` and `model`. Takes an optional `{"model": "..."}` (`400` if it isn't on the list) (`429` if the session limit is reached) |
-| `POST /sessions/{session_id}/messages` | takes `{"text": "..."}` and returns `{"reply": ..., "tool_calls": [...]}`. If the model wants a dangerous tool, the request waits for approval. `409` if the session is already answering a message. |
-| `GET /sessions/{session_id}/pending` | shows the tool call waiting for approval, or `{"pending": null}` |
-| `POST /sessions/{session_id}/approve` | takes `{"allow": true}` or `{"allow": false}` and answers the waiting call (`409` if nothing is waiting). With no answer within `APPROVAL_TIMEOUT` seconds, the call is denied. |
+| `POST /sessions` | creates a session with its own sandbox and returns its `session_id` and `model`. Takes an optional `{"model": "..."}` (`400` if it isn't on the list). `429` if the session limit is reached, `503` if the sandbox can't start |
+| `POST /sessions/{session_id}/files` | takes `{"path": "cart.py", "content": "..."}` and saves a text file in the session's workspace. `413` if it's too big, `400` for a path outside the workspace, `409` if there are too many files or the agent is working |
+| `POST /sessions/{session_id}/messages` | takes `{"text": "..."}` and returns `{"reply": ..., "tool_calls": [...], "stopped": false}`. An optional `"id"` names the turn, so its reply can be found again after a reload. A text starting with `/fix` runs the coding agent. If the model wants a dangerous tool, the request waits for approval. `409` if the session is already answering a message. |
+| `GET /sessions/{session_id}/files` | lists the session's files (up to 200) |
+| `GET /sessions/{session_id}/files/{path}` | downloads one file. `404` for anything outside the session's workspace |
+| `GET /sessions/{session_id}/pending` | returns `pending` (the tool call waiting for approval, with its `id`, the seconds left and what it would change, or `null`) and `turn` (the steps so far, and the reply once it's done). `?seen=3` leaves out the first three steps |
+| `POST /sessions/{session_id}/approve` | takes `{"id": "...", "allow": true}` or `false` and answers that request (`409` if it's no longer waiting). With no answer within `APPROVAL_TIMEOUT` seconds, the call is denied. |
+| `POST /sessions/{session_id}/extend` | takes `{"id": "..."}` and restarts that request's time limit, up to 10 times |
+| `POST /sessions/{session_id}/stop` | stops the agent at its next step and refuses the waiting request (`409` if it isn't working) |
 | `DELETE /sessions/{session_id}` | removes the session, its sandbox and its files |
 
 Every endpoint returns `401` without a valid key, and an unknown or expired `session_id` returns `404`.
 
-**Deploy it on a Linux server:** install Docker, uv and Caddy, clone the repository, run `uv sync`, and create `.env` with `HIDE_DOCS=true`. Then create `/etc/systemd/system/agent.service`:
+**Deploy it on a Linux server:** install Docker, uv and Caddy, clone the repository, run `uv sync` and `docker build -t sayso-sandbox sandbox`, and create `.env` with `HIDE_DOCS=true`. Then create `/etc/systemd/system/agent.service`:
 ```ini
 [Unit]
 Description=Sayso AI agent
@@ -565,6 +659,7 @@ who is johnny joestar and what is his stand?
 add "buy milk" to todo.txt
 add 5 + 7, then add 100 to that
 use python to calculate the 30th fibonacci number
+/fix the discount is wrong when the basket is empty
 use python to set x = 42          (then, in a new message)  use python to show x * 2
 ```
 
@@ -574,9 +669,11 @@ use python to set x = 42          (then, in a new message)  use python to show x
 uv run pytest
 ```
 
-43 tests, which don't need an LLM or an API key. The 6 sandbox tests need Docker and are skipped if it isn't running. All of them run automatically on Linux with GitHub Actions on every push and pull request (see the badge at the top).
+104 tests, which don't need an LLM or an API key. The 8 sandbox tests need Docker and are skipped if it isn't running. All of them run automatically on Linux with GitHub Actions on every push and pull request (see the badge at the top).
 - **Agent loop:** tool results, unknown tools, denied tools, repairing rejected calls and the round limit, using a scripted fake model
-- **Docker sandbox:** running code, persistent variables, no network, the mounted workspace, and recovery from a timeout
+- **Coding agent:** reminders, protected tests, reading before editing, using code from a reply, and approval for all of it
+- **Web API:** keys, model choice, uploads and their limits, downloads that can't leave the session, late approvals, extra time, stopping, deleting a session mid-run, and starting a session without blocking the others
+- **Docker sandbox:** running code and tests, persistent variables, no network, the mounted workspace, and recovery from a timeout
 - **Session isolation:** one session can't list, read or path-traverse into another's files
 - **Path safety:** blocks `../../` traversal and absolute paths, and allows tricky but safe paths like `../workspace/notes.txt`
 - **File tools:** write, read, append, overwrite, missing files and listing, each run in an isolated temporary folder
@@ -588,6 +685,12 @@ To run the evaluation (it needs Docker, Ollama, and a Groq key in `.env` for the
 uv run python eval.py
 ```
 Replies are saved to `results.json`, and running it again continues where it stopped. Delete that file after changing the questions, the prompt or the agent, so results from different versions don't mix.
+
+To run the coding benchmark, give it a file for the results and a folder of projects. It uses the model in `.env`:
+```bash
+uv run python bench.py bench_results_1.json holdout
+```
+It also continues where it stopped if you run the same command again.
 
 ## Roadmap
 
@@ -620,6 +723,11 @@ Replies are saved to `results.json`, and running it again continues where it sto
 - [x] Harden the sandbox for the internet (process, CPU and privilege limits), and hide the API docs on a public server
 - [x] Run the tests on every push with GitHub Actions
 - [x] Deploy to a cloud server behind HTTPS
+- [x] A coding agent (`/fix`) in the terminal and on the chat page
+- [x] A coding benchmark, with unseen projects for a fair test
+- [x] Download fixed files, stop the agent and see past chats on the chat page
+- [ ] Fix JavaScript projects too
+- [ ] Harder benchmark projects, then compare one agent with a team of planner, coder and reviewer
 - [ ] Ask the model to cite which tool result each claim came from
 
 ## Built with

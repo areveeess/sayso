@@ -164,3 +164,7 @@ def test_append_cannot_create_a_file(tmp_path):
     with pytest.raises(ValueError):
         tools.append_text(tmp_path, "conftest.py", "x = 1")
     assert not (tmp_path / "conftest.py").exists()
+
+def test_the_system_prompt_explains_the_untrusted_marks():
+    from config import SYSTEM_PROMPT
+    assert "<untrusted>" in SYSTEM_PROMPT
