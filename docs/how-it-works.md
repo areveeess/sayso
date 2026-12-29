@@ -49,14 +49,15 @@ sayso/
 ├── holdout/         # 12 projects kept aside for a fair test
 ├── sandbox/
 │   └── Dockerfile   # the sandbox image: Python and pytest
-├── test_tools.py    # tests for path safety, the file tools and session isolation
-├── test_sandbox.py  # tests that run code in a real Docker sandbox
-├── test_agent.py    # tests for the agent loop (fake model) and repeat-call fingerprints
-├── test_coder.py    # tests for the coding agent's rules (fake model)
-├── test_bench.py    # tests for the benchmark's scoring and for continuing after a rate limit
-├── test_server.py   # tests for the web API: keys, sessions, uploads, approvals and /fix
-├── test_eval.py     # tests for the evaluation's answer checks
-├── test_llm.py      # tests for tool-schema generation
+├── tests/
+│   ├── test_tools.py    # tests for path safety, the file tools and session isolation
+│   ├── test_sandbox.py  # tests that run code in a real Docker sandbox
+│   ├── test_agent.py    # tests for the agent loop (fake model) and repeat-call fingerprints
+│   ├── test_coder.py    # tests for the coding agent's rules (fake model)
+│   ├── test_bench.py    # tests for the benchmark's scoring and for continuing after a rate limit
+│   ├── test_server.py   # tests for the web API: keys, sessions, uploads, approvals and /fix
+│   ├── test_eval.py     # tests for the evaluation's answer checks
+│   └── test_llm.py      # tests for tool-schema generation
 ├── workspace/       # agent files: cli/ for the terminal, server/<session id>/ for each web session
 └── .env             # your API key (ignored by git, never committed)
 ```

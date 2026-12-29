@@ -1,7 +1,7 @@
 [project]
 name = "agentic-harness"
 version = "0.1.0"
-description = "Add your description here"
+description = "Sayso: an AI coding agent that asks before it acts"
 readme = "README.md"
 authors = [
     { name = "Raj Vardhan Singh", email = "rvsreigns@gmail.com" }
@@ -28,5 +28,6 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-
+testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "--ignore=workspace --ignore=bench --ignore=holdout"
