@@ -1875,7 +1875,7 @@ select.input:disabled { background-color: var(--off); border-color: var(--off); 
   // Reads the output of pytest or of Node's test runner. The server sends only its start, so this may not be able to tell.
   function testOutcome(text) {
     if (/^Stopped: /.test(text)) return ['The tests were stopped', true];
-    if (/no tests ran|^There are no test files|^No JavaScript test passed/m.test(text)) return ['Found no tests to run', true];
+    if (/no tests ran|^There are no test files|^No (Python|JavaScript) test passed/m.test(text)) return ['Found no tests to run', true];
     const dots = text.match(/^[.FEsxX]+(?= +\[ *\d+%\]$)/gm) || [];
     if (/^Some tests are failing|^\s*✖ |^=+ (FAILURES|ERRORS) =+$|^(FAILED|ERROR) |\b\d+ (failed|errors?)\b/m.test(text) || dots.some((d) => /[FE]/.test(d))) return ['Tests failed', true];
     return [/\b\d+ passed\b|^ℹ pass [1-9]|^All the tests passed/m.test(text) ? 'Tests passed' : 'Ran the tests', false];

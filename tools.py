@@ -259,6 +259,12 @@ def commands_for_tests(workspace: Path) -> list:
     return commands
 
 
+def a_python_test_passed(output: str) -> bool:
+    """pytest reports success when every test is skipped, or when the code quits early. Its last line tells the truth."""
+    lines = output.strip().splitlines()
+    return bool(lines) and bool(re.search(r"\b[1-9]\d* passed\b", lines[-1]))
+
+
 def a_js_test_passed(output: str) -> bool:
     """Node reports success even when no test ran, so look for a real one in its output."""
     finished = "ℹ pass" in output                        # missing if the code quit in the middle
@@ -405,6 +411,9 @@ class Sandbox:
                 continue
             if result.returncode != 0:
                 self.tests_passed = False
+            elif command[0] == "python" and not a_python_test_passed(result.stdout):
+                self.tests_passed = False
+                output += "\nNo Python test passed. Every test was skipped, or the code quit before the tests finished."
             elif command[0] == "node" and not a_js_test_passed(output):
                 self.tests_passed = False
                 output += "\nNo JavaScript test passed. Tests must use Node's built-in runner: require('node:test')."

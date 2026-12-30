@@ -101,7 +101,7 @@ sayso/
 - **Choose the model per session.** The chat page offers the models the server allows, and each session keeps the one it started with. The server checks the choice against its own list, so a caller can't pick any other model on the account.
 - **Any model, one setting.** The agent talks the OpenAI-compatible chat API, so the same code runs on local Ollama or a hosted provider. Three settings in `.env` choose the backend, and with none set it falls back to local Ollama.
 - **Survives model service errors.** A rejected request, an unknown model, a rate limit or a dropped connection becomes a readable reply instead of a crash.
-- **Automated tests.** 115 pytest tests cover the agent loop and the coding agent (with a scripted fake model), the web API, the real Docker sandbox, the file tools, session isolation and tool-schema generation. None of them need an LLM or an API key, and all of them run on every push.
+- **Automated tests.** 119 pytest tests cover the agent loop and the coding agent (with a scripted fake model), the web API, the real Docker sandbox, the file tools, session isolation and tool-schema generation. None of them need an LLM or an API key, and all of them run on every push.
 - **An evaluation harness.** `eval.py` runs the same 40 questions, including prompt injections, through each model and scores the answers and the tools used (see [Evaluation](benchmarks.md#evaluation)). `bench.py` does the same for the coding agent, on 37 small buggy projects.
 
 ## Tests
@@ -110,7 +110,7 @@ sayso/
 uv run pytest
 ```
 
-115 tests, which don't need an LLM or an API key. The 14 sandbox tests need Docker and are skipped if it isn't running. All of them run automatically on Linux with GitHub Actions on every push and pull request (see the badge at the top).
+119 tests, which don't need an LLM or an API key. The 17 sandbox tests need Docker and are skipped if it isn't running. All of them run automatically on Linux with GitHub Actions on every push and pull request (see the badge at the top).
 - **Agent loop:** tool results, unknown tools, denied tools, repairing rejected calls and the round limit, using a scripted fake model
 - **Coding agent:** reminders, protected tests, reading before editing, using code from a reply, and approval for all of it
 - **Web API:** keys, model choice, uploads and their limits, downloads that can't leave the session, late approvals, extra time, stopping, deleting a session mid-run, and starting a session without blocking the others

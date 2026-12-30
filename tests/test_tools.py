@@ -187,3 +187,10 @@ def test_an_empty_js_test_file_is_not_a_pass():
     assert tools.a_js_test_passed("▶ cart\n  ✔ ten percent (0.6ms)\nℹ pass 1\n")
     assert not tools.a_js_test_passed("✔ ./cart.test.js (0.4ms)\nℹ pass 1\n")      # nothing in the file
     assert not tools.a_js_test_passed("✔ ten percent (0.6ms)\n")                    # quit before the end
+
+
+def test_pytest_must_report_a_real_pass():
+    assert tools.a_python_test_passed("..  [100%]\n2 passed in 0.01s\n")
+    assert tools.a_python_test_passed("1 passed, 1 skipped in 0.01s")
+    assert not tools.a_python_test_passed("1 skipped in 0.01s")
+    assert not tools.a_python_test_passed("")                                  # the code quit early

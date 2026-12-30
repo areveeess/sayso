@@ -105,3 +105,15 @@ def test_js_files_without_a_passing_test_are_not_a_pass(sandbox, content):
 def test_no_tests_is_not_a_pass(sandbox):
     assert "no test files" in sandbox.run_tests()
     assert sandbox.tests_passed is False
+
+
+SKIPPED = "import pytest\n\n@pytest.mark.skip\ndef test_total():\n    assert False\n"
+QUITS = "import os\n\ndef test_total():\n    os._exit(0)\n"
+REAL = "def test_total():\n    assert 1 + 1 == 2\n"
+
+
+@pytest.mark.parametrize("content, passed", [(SKIPPED, False), (QUITS, False), (REAL, True)])
+def test_python_needs_a_real_pass(sandbox, content, passed):
+    write_text(sandbox.workspace, "test_total.py", content)
+    sandbox.run_tests()
+    assert sandbox.tests_passed is passed
